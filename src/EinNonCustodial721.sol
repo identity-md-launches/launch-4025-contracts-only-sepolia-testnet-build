@@ -15,7 +15,8 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 /// royalty, ERC-4906 metadata events, two-step ownership and a mint payment that never rests in the contract.
 /// @dev Design law of the brief: no protocol token, no proxy, no custom cryptography, no admin fund sweep and no
 /// held ETH. Every payable entry point requires `msg.value == mintPrice` and pushes the contract's whole balance to
-/// the immutable treasury before it returns; `receive()` and `fallback()` revert.
+/// the immutable treasury, before and again after the recipient's ERC-721 hook, and reverts rather than return with
+/// a balance; `receive()` and `fallback()` revert.
 abstract contract EinNonCustodial721 is IERC4906, ERC721, ERC2981, Ownable2Step, ReentrancyGuard {
     /// @notice ERC-2981 royalty in basis points (2%), paid to the treasury.
     uint96 public constant ROYALTY_BPS = 200;
@@ -46,6 +47,8 @@ abstract contract EinNonCustodial721 is IERC4906, ERC721, ERC2981, Ownable2Step,
     error WrongPayment(uint256 sent, uint256 required);
     /// @notice The treasury refused the forwarded payment; the whole call is undone.
     error TreasuryForwardFailed();
+    /// @notice ETH was still in the contract at the end of a mint or expansion; the whole call is undone.
+    error EthLeftBehind(uint256 balance);
     /// @notice ETH or unknown calldata was sent outside `mint`/`expand`.
     error DirectEthRejected();
     /// @notice The caller does not hold the token.
@@ -144,8 +147,8 @@ abstract contract EinNonCustodial721 is IERC4906, ERC721, ERC2981, Ownable2Step,
     }
 
     /// @dev Checks-effects-interactions tail shared by every minting path: record the token, push the contract's
-    /// whole balance to the treasury, then run the ERC-721 receiver check on `to`. Callers hold the reentrancy lock
-    /// and have written all of their own state before calling this.
+    /// whole balance to the treasury, run the ERC-721 receiver check on `to`, then push again whatever that hook
+    /// forced in. Callers hold the reentrancy lock and have written all of their own state before calling this.
     function _mintForwardAndCheck(address to, uint256 tokenId) internal {
         unchecked {
             // One increment per mint transaction: it cannot reach 2^256.
@@ -156,11 +159,17 @@ abstract contract EinNonCustodial721 is IERC4906, ERC721, ERC2981, Ownable2Step,
         _mint(to, tokenId);
         _forwardToTreasury();
         ERC721Utils.checkOnERC721Received(_msgSender(), address(0), to, tokenId, "");
+        // The hook ran with the balance at zero, but it can credit this address without running its code (a
+        // contract created with value that self-destructs here). Whatever it left goes to the treasury as well.
+        _forwardToTreasury();
+        // Only the treasury runs after the last forward. If it sent ETH back the same way, undo the call.
+        if (address(this).balance != 0) revert EthLeftBehind(address(this).balance);
     }
 
     /// @dev Sends the whole balance, which is `msg.value` unless ETH was forced in (a self-destructing contract or
     /// a block reward can credit any address without running its code). Forwarding the balance instead of
-    /// `msg.value` keeps "balance is zero after every mint" true even then, without any sweep function.
+    /// `msg.value` keeps "balance is zero after every mint" true even then, without any sweep function. Returns at
+    /// once when there is nothing to send.
     function _forwardToTreasury() private {
         uint256 amount = address(this).balance;
         if (amount == 0) return;

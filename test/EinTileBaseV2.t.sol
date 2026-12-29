@@ -20,6 +20,8 @@ import {
     NotAReceiver,
     ReenteringTileHolder,
     MockAccountImplementation,
+    FeedingReceiver,
+    FeedingTreasury,
     Bits
 } from "./utils/Helpers.sol";
 
@@ -112,18 +114,18 @@ contract EinTileBaseV2Test is Test {
     function test_mintRecordsTileAndForwardsExactPrice() public {
         uint256 safeBefore = SAFE.balance;
         vm.expectEmit(true, true, true, true, address(tiles));
-        emit EinTileBaseV2.TileMinted(1, 123_456, 0, 0x21, bob);
+        emit EinTileBaseV2.TileMinted(1, 123_456, 0, 0x22, bob);
         vm.expectEmit(true, true, true, true, address(tiles));
         emit IERC721.Transfer(address(0), bob, 1);
         vm.expectEmit(true, true, true, true, address(tiles));
         emit EinNonCustodial721.TreasuryForwarded(alice, SAFE, PRICE);
         vm.prank(alice);
-        tiles.mint{value: PRICE}(bob, 123_456, 0, 0x21);
+        tiles.mint{value: PRICE}(bob, 123_456, 0, 0x22);
 
         (uint64 tileId18, uint256 parentId, uint8 mask6) = tiles.tile(1);
         assertEq(tileId18, 123_456);
         assertEq(parentId, 0);
-        assertEq(mask6, 0x21);
+        assertEq(mask6, 0x22);
         assertEq(tiles.ownerOf(1), bob);
         assertEq(tiles.tokenOfTile(123_456), 1);
         assertEq(tiles.totalSupply(), 1);
@@ -173,7 +175,7 @@ contract EinTileBaseV2Test is Test {
 
     function testFuzz_mintRevertsForTileAtOrAboveBound(uint64 tileId18, uint8 mask6) public {
         tileId18 = uint64(bound(tileId18, MAX_TILES, type(uint64).max));
-        mask6 = uint8(bound(mask6, 0, 0x3f));
+        mask6 = uint8(bound(mask6, 0, 0x3f)) & 0x3e;
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.TileOutOfRange.selector, tileId18));
         tiles.mint{value: PRICE}(alice, tileId18, 0, mask6);
@@ -181,7 +183,7 @@ contract EinTileBaseV2Test is Test {
 
     function testFuzz_mintSucceedsBelowBound(uint64 tileId18, uint8 mask6) public {
         tileId18 = uint64(bound(tileId18, 0, MAX_TILES - 1));
-        mask6 = uint8(bound(mask6, 0, 0x3f));
+        mask6 = uint8(bound(mask6, 0, 0x3f)) & 0x3e;
         uint256 safeBefore = SAFE.balance;
         uint256 id = _mintRoot(alice, tileId18, mask6);
         (uint64 storedTile, uint256 parentId, uint8 storedMask) = tiles.tile(id);
@@ -228,7 +230,7 @@ contract EinTileBaseV2Test is Test {
         tiles.transferFrom(alice, bob, 1);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.TileOccupied.selector, uint64(77)));
-        tiles.mint{value: PRICE}(alice, 77, 0, 0x3f);
+        tiles.mint{value: PRICE}(alice, 77, 0, 0x3e);
         assertEq(tiles.totalSupply(), 1);
     }
 
@@ -251,10 +253,10 @@ contract EinTileBaseV2Test is Test {
 
     function testFuzz_duplicateTileReverts(uint64 tileId18, uint8 maskA, uint8 maskB) public {
         tileId18 = uint64(bound(tileId18, 0, MAX_TILES - 1));
-        _mintRoot(alice, tileId18, uint8(bound(maskA, 0, 0x3f)));
+        _mintRoot(alice, tileId18, uint8(bound(maskA, 0, 0x3f)) & 0x3e);
         vm.prank(bob);
         vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.TileOccupied.selector, tileId18));
-        tiles.mint{value: PRICE}(bob, tileId18, 0, uint8(bound(maskB, 0, 0x3f)));
+        tiles.mint{value: PRICE}(bob, tileId18, 0, uint8(bound(maskB, 0, 0x3f)) & 0x3e);
     }
 
     // (d) mask
@@ -271,8 +273,46 @@ contract EinTileBaseV2Test is Test {
         vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.InvalidMask.selector, uint8(0xff)));
         tiles.mint{value: PRICE}(alice, 1, 0, 0xff);
         vm.stopPrank();
-        _mintRoot(alice, 1, 0x3f);
-        assertEq(Bits.popcount(_mask(1)), 6);
+        // All five slot bits is the fullest mask a mint can carry; the sixth bit comes from `expand` alone.
+        _mintRoot(alice, 1, 0x3e);
+        assertEq(Bits.popcount(_mask(1)), 5);
+    }
+
+    function test_mintRejectsTheBundledBit() public {
+        _mintRoot(alice, 100, 0);
+        uint8[4] memory odd = [0x01, 0x03, 0x21, 0x3f];
+        vm.startPrank(alice);
+        for (uint256 i = 0; i < odd.length; ++i) {
+            // Without a parent, and also from the parent's own holder.
+            vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+            tiles.mint{value: PRICE}(alice, 101, 0, odd[i]);
+            vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+            tiles.mint{value: PRICE}(alice, 101, 1, odd[i]);
+        }
+        vm.stopPrank();
+        // A stranger cannot write the record `expand(1, 1, 101)` would write.
+        vm.prank(bob);
+        vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+        tiles.mint{value: PRICE}(bob, 101, 1, 0x01);
+        assertEq(tiles.totalSupply(), 1);
+        assertEq(tiles.tokenOfTile(101), 0);
+
+        // `expand` is the one writer of that record, and the tile was still free for it.
+        uint256 child = _expand(alice, 1, 1, 101);
+        (uint64 tileId18, uint256 parentId, uint8 mask6) = tiles.tile(child);
+        assertEq(tileId18, 101);
+        assertEq(parentId, 1);
+        assertEq(mask6, 0x01);
+    }
+
+    function testFuzz_mintRejectsAnyMaskWithTheBundledBit(uint8 mask6, uint64 tileId18, bool withParent) public {
+        _mintRoot(alice, MAX_TILES - 1, 0);
+        mask6 = uint8(bound(mask6, 0, 0x3f)) | 0x01;
+        tileId18 = uint64(bound(tileId18, 0, MAX_TILES - 2));
+        vm.prank(alice);
+        vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+        tiles.mint{value: PRICE}(alice, tileId18, withParent ? 1 : 0, mask6);
+        assertEq(address(tiles).balance, 0);
     }
 
     function testFuzz_mintRejectsMaskAboveSixBits(uint8 mask6) public {
@@ -293,17 +333,95 @@ contract EinTileBaseV2Test is Test {
         tiles.mint{value: PRICE}(alice, 5, type(uint256).max, 0);
 
         _mintRoot(alice, 5, 0);
-        vm.prank(bob);
-        tiles.mint{value: PRICE}(bob, 6, 1, 0x01);
+        vm.expectEmit(true, true, true, true, address(tiles));
+        emit EinTileBaseV2.TileMinted(2, 6, 1, 0x04, bob);
+        vm.prank(alice);
+        tiles.mint{value: PRICE}(bob, 6, 1, 0x04);
         (, uint256 parentId, uint8 mask6) = tiles.tile(2);
         assertEq(parentId, 1);
-        assertEq(mask6, 1);
+        assertEq(mask6, 0x04);
+        assertEq(tiles.ownerOf(2), bob);
         // A declared parent link does not touch the parent: no slot is taken, no child is registered.
         assertEq(_mask(1), 0);
         assertEq(tiles.expansionsOf(1), 0);
         for (uint8 slot = 0; slot < 8; ++slot) {
             assertEq(tiles.childAt(1, slot), 0);
         }
+    }
+
+    function test_mintWithParentIsForTheParentsHolderOnly() public {
+        _mintRoot(alice, 100, 0);
+
+        // A stranger cannot attach a tile to alice's token, whatever the mask.
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, bob, 1));
+        tiles.mint{value: PRICE}(bob, 101, 1, 0);
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, bob, 1));
+        tiles.mint{value: PRICE}(alice, 101, 1, 0x3e);
+        // Nor can an approved operator, as with `expand`.
+        vm.prank(alice);
+        tiles.setApprovalForAll(bob, true);
+        vm.prank(bob);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, bob, 1));
+        tiles.mint{value: PRICE}(bob, 101, 1, 0);
+        // Nor the owner of the contract.
+        vm.deal(SAFE, PRICE);
+        vm.prank(SAFE);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, SAFE, 1));
+        tiles.mint{value: PRICE}(SAFE, 101, 1, 0);
+        assertEq(tiles.totalSupply(), 1);
+        assertEq(tiles.tokenOfTile(101), 0);
+
+        // So the tile is still free for the holder's own expansion.
+        _expand(alice, 1, 1, 101);
+
+        // The right moves with the token.
+        vm.prank(alice);
+        tiles.transferFrom(alice, bob, 1);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, alice, 1));
+        tiles.mint{value: PRICE}(alice, 102, 1, 0);
+        vm.prank(bob);
+        tiles.mint{value: PRICE}(bob, 102, 1, 0);
+        (, uint256 parentId, uint8 mask6) = tiles.tile(3);
+        assertEq(parentId, 1);
+        assertEq(mask6, 0);
+    }
+
+    function testFuzz_mintWithParentRejectsNonHolder(address caller, uint64 tileId18, uint8 mask6) public {
+        vm.assume(caller != alice && caller != address(0));
+        _mintRoot(alice, MAX_TILES - 1, 0);
+        tileId18 = uint64(bound(tileId18, 0, MAX_TILES - 2));
+        mask6 = uint8(bound(mask6, 0, 0x3f)) & 0x3e;
+        vm.deal(caller, PRICE);
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, caller, 1));
+        tiles.mint{value: PRICE}(caller, tileId18, 1, mask6);
+    }
+
+    function test_noParentHasMoreThanFiveBundledChildren() public {
+        _mintRoot(alice, 100, 0);
+        for (uint8 slot = 1; slot <= 5; ++slot) {
+            _expand(alice, 1, slot, 100 + slot);
+        }
+        // A sixth bundled child cannot be made by either route, even by the holder.
+        vm.startPrank(alice);
+        vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.ExpansionLimitReached.selector, 1));
+        tiles.expand{value: PRICE}(1, 1, 200);
+        vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+        tiles.mint{value: PRICE}(alice, 200, 1, 0x01);
+        // A plain link from the holder is still possible, and is not bundled.
+        tiles.mint{value: PRICE}(alice, 200, 1, 0);
+        vm.stopPrank();
+
+        uint256 bundled;
+        for (uint256 id = 1; id <= tiles.totalSupply(); ++id) {
+            (, uint256 parentId, uint8 mask6) = tiles.tile(id);
+            if (parentId == 1 && mask6 & 0x01 != 0) ++bundled;
+        }
+        assertEq(bundled, 5);
+        assertEq(tiles.expansionsOf(1), 5);
     }
 
     // ------------------------------------------------------------------ expand
@@ -461,12 +579,17 @@ contract EinTileBaseV2Test is Test {
     }
 
     function test_fullBundledTileHasPopcountSixAndNoFreeSlot() public {
-        _mintRoot(alice, 100, 0x01);
+        // Only a child grown by `expand` carries the bundled bit; five expansions of its own fill the mask.
+        _mintRoot(alice, 100, 0);
+        uint256 child = _expand(alice, 1, 1, 200);
         for (uint8 slot = 1; slot <= 5; ++slot) {
-            _expand(alice, 1, slot, 100 + slot);
+            _expand(alice, child, slot, 200 + slot);
         }
-        assertEq(_mask(1), 0x3f);
-        assertEq(Bits.popcount(_mask(1)), 6);
+        assertEq(_mask(child), 0x3f);
+        assertEq(Bits.popcount(_mask(child)), 6);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.ExpansionLimitReached.selector, child));
+        tiles.expand{value: PRICE}(child, 1, 300);
     }
 
     function test_childrenCanBeExpandedInTurn() public {
@@ -481,7 +604,7 @@ contract EinTileBaseV2Test is Test {
     }
 
     function testFuzz_expandKeepsMaskWithinSixBits(uint8 initialMask, uint8[12] calldata slots) public {
-        initialMask = uint8(bound(initialMask, 0, 0x3f));
+        initialMask = uint8(bound(initialMask, 0, 0x3f)) & 0x3e;
         _mintRoot(alice, 0, initialMask);
         uint256 done;
         for (uint256 i = 0; i < slots.length; ++i) {
@@ -606,6 +729,42 @@ contract EinTileBaseV2Test is Test {
         _expand(alice, 1, 1, 2);
         assertEq(address(tiles).balance, 0);
         assertEq(SAFE.balance - safeBefore, 1 ether + 7 wei + 2 * PRICE);
+    }
+
+    function test_balanceIsZeroWhenRecipientForcesEthInDuringMintAndExpand() public {
+        FeedingReceiver feeder = new FeedingReceiver();
+        vm.deal(address(feeder), 1 ether);
+        uint256 safeBefore = SAFE.balance;
+
+        // The payment leaves before the hook, and what the hook forces in leaves after it.
+        vm.expectEmit(true, true, true, true, address(tiles));
+        emit EinNonCustodial721.TreasuryForwarded(alice, SAFE, PRICE);
+        vm.expectEmit(true, true, true, true, address(tiles));
+        emit EinNonCustodial721.TreasuryForwarded(alice, SAFE, 1);
+        vm.prank(alice);
+        tiles.mint{value: PRICE}(address(feeder), 7, 0, 0);
+        assertEq(feeder.fed(), 1);
+        assertEq(address(tiles).balance, 0, "tiles hold ETH after a mint");
+
+        vm.prank(address(feeder));
+        tiles.expand{value: PRICE}(1, 1, 8);
+        assertEq(feeder.fed(), 2);
+        assertEq(tiles.ownerOf(2), address(feeder));
+        assertEq(address(tiles).balance, 0, "tiles hold ETH after an expansion");
+        assertEq(SAFE.balance - safeBefore, 2 * PRICE + 2);
+    }
+
+    function test_mintAndExpandRevertWhenTreasuryForcesEthBack() public {
+        FeedingTreasury sly = new FeedingTreasury();
+        EinTileBaseV2 fed = new EinTileBaseV2(SAFE, address(sly), PRICE);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.EthLeftBehind.selector, 1));
+        fed.mint{value: PRICE}(alice, 1, 0, 0);
+        // The call is undone as a whole. (Balances are not compared here: `vm.deal`, the stand-in for the forced
+        // transfer, is not rolled back with the call the way a real transfer is.)
+        assertEq(fed.totalSupply(), 0);
+        assertEq(fed.tokenOfTile(1), 0);
+        assertEq(alice.balance, 100 ether);
     }
 
     function test_treasuryCannotReenterWhileBeingPaid() public {
@@ -822,14 +981,14 @@ contract EinTileBaseV2Test is Test {
     }
 
     function test_tileDataSurvivesTransfer() public {
-        _mintRoot(alice, 55, 0x05);
+        _mintRoot(alice, 55, 0x04);
         _expand(alice, 1, 1, 56);
         vm.prank(alice);
         tiles.safeTransferFrom(alice, bob, 1);
         (uint64 tileId18, uint256 parentId, uint8 mask6) = tiles.tile(1);
         assertEq(tileId18, 55);
         assertEq(parentId, 0);
-        assertEq(mask6, 0x07);
+        assertEq(mask6, 0x06);
         assertEq(tiles.tokenOfTile(55), 1);
         assertEq(tiles.childAt(1, 1), 2);
         assertEq(tiles.ownerOf(2), alice, "the child stays with whoever grew it");

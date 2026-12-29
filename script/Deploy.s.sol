@@ -21,13 +21,17 @@ contract Deploy is Script {
     /// @notice Tile mint and expansion price: the same value, as the brief gives the tile no other.
     uint256 public constant TILE_MINT_PRICE = 0.005 ether;
 
+    /// @notice `run` was started on a chain other than `CHAIN_ID`.
+    error WrongChain(uint256 actual, uint256 expected);
+
     function run() external returns (EinPaperProofNFT paper, EinTileBaseV2 tiles) {
+        if (block.chainid != CHAIN_ID) revert WrongChain(block.chainid, CHAIN_ID);
         vm.startBroadcast();
         (paper, tiles) = deploy();
         vm.stopBroadcast();
     }
 
-    /// @notice Deploys both contracts with the constants above.
+    /// @notice Deploys both contracts with the constants above. Has no chain check of its own, so tests can call it.
     function deploy() public returns (EinPaperProofNFT paper, EinTileBaseV2 tiles) {
         paper = new EinPaperProofNFT(OWNER, TREASURY, PAPER_MINT_PRICE);
         tiles = new EinTileBaseV2(OWNER, TREASURY, TILE_MINT_PRICE);

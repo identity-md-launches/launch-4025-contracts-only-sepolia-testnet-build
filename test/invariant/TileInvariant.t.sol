@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {EinNonCustodial721} from "../../src/EinNonCustodial721.sol";
 import {EinTileBaseV2} from "../../src/EinTileBaseV2.sol";
-import {Bits} from "../utils/Helpers.sol";
+import {Bits, FeedingReceiver} from "../utils/Helpers.sol";
 
 /// @notice Drives the tile contract through random mint, expand and transfer sequences. Every call that must fail
 /// is expected to revert with its exact error; every call that must succeed is recorded for the invariants.
@@ -16,6 +16,8 @@ contract TileHandler is Test {
     address public immutable safe;
     uint256 public immutable price;
     uint256 public immutable safeStart;
+    /// An actor that forces 1 wei into the contract from its ERC-721 hook each time it receives a tile.
+    FeedingReceiver public immutable feeder;
 
     address[] internal actors;
     uint256 public count;
@@ -37,6 +39,8 @@ contract TileHandler is Test {
         for (uint256 i = 0; i < 4; ++i) {
             actors.push(makeAddr(string.concat("tile-actor-", vm.toString(i))));
         }
+        feeder = new FeedingReceiver();
+        actors.push(address(feeder));
     }
 
     function actorCount() external view returns (uint256) {
@@ -73,18 +77,44 @@ contract TileHandler is Test {
     }
 
     function mintRoot(uint256 seed, uint64 tileSeed, uint8 mask6, uint64 forcedWei) external {
-        _mint(seed, tileSeed, 0, mask6, forcedWei);
+        _mint(_actor(seed), tileSeed, 0, mask6, forcedWei);
     }
 
-    function mintWithParent(uint256 seed, uint64 tileSeed, uint256 parentSeed, uint8 mask6) external {
+    /// Only the parent's current holder can link a new tile to it.
+    function mintWithParent(uint64 tileSeed, uint256 parentSeed, uint8 mask6) external {
         if (count == 0) return;
-        _mint(seed, tileSeed, bound(parentSeed, 1, count), mask6, 0);
+        uint256 parentId = bound(parentSeed, 1, count);
+        _mint(tiles.ownerOf(parentId), tileSeed, parentId, mask6, 0);
     }
 
-    function _mint(uint256 seed, uint64 tileSeed, uint256 parentId, uint8 mask6, uint64 forcedWei) internal {
+    function mintWithParentByStranger(uint256 seed, uint64 tileSeed, uint256 parentSeed, uint8 mask6) external {
+        if (count == 0) return;
+        uint256 parentId = bound(parentSeed, 1, count);
         address actor = _actor(seed);
+        if (actor == tiles.ownerOf(parentId)) actor = safe;
+        vm.deal(actor, actor.balance + price);
+        vm.prank(actor);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, actor, parentId));
+        tiles.mint{value: price}(actor, _tile(tileSeed), parentId, uint8(bound(mask6, 0, 0x3f)) & 0x3e);
+        if (actor == safe) {
+            // Keep the treasury's books exact: the refused call returned the value it was given.
+            vm.deal(actor, actor.balance - price);
+        }
+    }
+
+    /// Bit 0 is refused by `mint` for every caller, with or without a parent of their own.
+    function mintBundled(uint256 seed, uint64 tileSeed, uint256 parentSeed, uint8 mask6) external {
+        uint256 parentId = count == 0 || parentSeed % 2 == 0 ? 0 : bound(parentSeed, 1, count);
+        address actor = parentId == 0 ? _actor(seed) : tiles.ownerOf(parentId);
+        vm.deal(actor, price);
+        vm.prank(actor);
+        vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+        tiles.mint{value: price}(actor, _tile(tileSeed), parentId, uint8(bound(mask6, 0, 0x3f)) | 0x01);
+    }
+
+    function _mint(address actor, uint64 tileSeed, uint256 parentId, uint8 mask6, uint64 forcedWei) internal {
         uint64 tileId18 = _tile(tileSeed);
-        mask6 = uint8(bound(mask6, 0, 0x3f));
+        mask6 = uint8(bound(mask6, 0, 0x3f)) & 0x3e;
         vm.deal(actor, price);
         if (tiles.tokenOfTile(tileId18) != 0) {
             vm.prank(actor);
@@ -114,7 +144,7 @@ contract TileHandler is Test {
         vm.deal(actor, price);
         vm.prank(actor);
         vm.expectRevert(abi.encodeWithSelector(EinTileBaseV2.TileOutOfRange.selector, tileId18));
-        tiles.mint{value: price}(actor, tileId18, 0, uint8(bound(mask6, 0, 0x3f)));
+        tiles.mint{value: price}(actor, tileId18, 0, uint8(bound(mask6, 0, 0x3f)) & 0x3e);
     }
 
     function mintBadMask(uint256 seed, uint64 tileSeed, uint8 mask6) external {
@@ -265,7 +295,7 @@ contract TileInvariantTest is Test {
         tiles = new EinTileBaseV2(SAFE, SAFE, PRICE);
         handler = new TileHandler(tiles);
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](13);
+        bytes4[] memory selectors = new bytes4[](15);
         selectors[0] = TileHandler.mintRoot.selector;
         selectors[1] = TileHandler.mintWithParent.selector;
         selectors[2] = TileHandler.mintMissingParent.selector;
@@ -279,6 +309,8 @@ contract TileInvariantTest is Test {
         selectors[10] = TileHandler.wrongValue.selector;
         selectors[11] = TileHandler.pushEth.selector;
         selectors[12] = TileHandler.transfer.selector;
+        selectors[13] = TileHandler.mintWithParentByStranger.selector;
+        selectors[14] = TileHandler.mintBundled.selector;
         targetSelector(FuzzSelector({addr: address(handler), selectors: selectors}));
     }
 
@@ -287,9 +319,28 @@ contract TileInvariantTest is Test {
         assertEq(address(tiles).balance, 0);
     }
 
-    /// (b) Every wei paid for a mint or an expansion, and every wei forced in, reached the treasury.
+    /// (b) Every wei paid for a mint or an expansion, and every wei forced in between or during them, reached the
+    /// treasury.
     function invariant_treasuryReceivedEveryWei() public view {
-        assertEq(SAFE.balance, handler.safeStart() + handler.count() * PRICE + handler.forced());
+        assertEq(
+            SAFE.balance, handler.safeStart() + handler.count() * PRICE + handler.forced() + handler.feeder().fed()
+        );
+    }
+
+    /// (d) Bit 0 is written by `expand` alone: a tile reads as a bundled child exactly when its parent's holder
+    /// grew it into one of the five slots, so no parent has more than five bundled children.
+    function invariant_bundledTilesAreExactlyTheExpansionChildren() public view {
+        uint256 n = handler.count();
+        for (uint256 id = 1; id <= n; ++id) {
+            (, uint256 parentId, uint8 mask6) = tiles.tile(id);
+            bool grown;
+            if (parentId != 0) {
+                for (uint8 slot = 1; slot <= 5; ++slot) {
+                    if (tiles.childAt(parentId, slot) == id) grown = true;
+                }
+            }
+            assertEq(mask6 & 1 != 0, grown, "bundled bit and expansion record disagree");
+        }
     }
 
     /// (c) Every tile id is below the L=18 bound and belongs to exactly one token.

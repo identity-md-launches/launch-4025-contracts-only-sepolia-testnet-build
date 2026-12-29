@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
+import {Vm} from "forge-std/Vm.sol";
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import {IEinPaperProofNFT} from "../../src/interfaces/IEinPaperProofNFT.sol";
 import {IEinTileBaseV2} from "../../src/interfaces/IEinTileBaseV2.sol";
@@ -40,6 +41,32 @@ contract GoodReceiver is IERC721Receiver {
     function onERC721Received(address, address, uint256, bytes calldata) external returns (bytes4) {
         ++received;
         return IERC721Receiver.onERC721Received.selector;
+    }
+}
+
+/// @notice An ERC-721 receiver that forces 1 wei into the collection from inside its receive hook, after the mint
+/// payment has already left. On a live chain it would create a contract with value that self-destructs to the
+/// collection, which credits it without running its code; `vm.deal` stands in for that here.
+contract FeedingReceiver is IERC721Receiver {
+    Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    uint256 public fed;
+
+    function onERC721Received(address, address, uint256, bytes calldata) external returns (bytes4) {
+        VM.deal(msg.sender, msg.sender.balance + 1);
+        ++fed;
+        return IERC721Receiver.onERC721Received.selector;
+    }
+
+    receive() external payable {}
+}
+
+/// @notice A treasury that forces 1 wei back into the paying contract every time it is paid.
+contract FeedingTreasury {
+    Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    receive() external payable {
+        VM.deal(msg.sender, msg.sender.balance + 1);
     }
 }
 

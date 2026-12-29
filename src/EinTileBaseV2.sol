@@ -9,7 +9,8 @@ import {IEinTileBaseV2} from "./interfaces/IEinTileBaseV2.sol";
 /// @title EIN Tile Base v2 (EINTB)
 /// @notice ERC-721 tiles over the L=18 Earth grid (~1 m^2 places). Each `tileId18` below 732,433,546,689,075 can
 /// be occupied by one token only. A tile carries a 6-bit neighbour mask: bit 0 marks the bundled link, bits 1..5
-/// are the five slots its holder can grow a child tile into with `expand`.
+/// are the five slots its holder can grow a child tile into with `expand`. Bit 0 is written by `expand` alone, so
+/// a tile reads as a bundled child of `parentId` only if that parent's holder grew it, at most five per parent.
 /// @dev Token ids are sequential from 1; id 0 means "no parent". The contract does not know the grid's geometry:
 /// a slot index names the neighbour direction, and whether `childTile18` really borders the parent is for the
 /// caller and off-chain readers to establish.
@@ -20,7 +21,7 @@ contract EinTileBaseV2 is EinNonCustodial721, IEinTileBaseV2 {
     /// @notice `parentId` of a tile minted without a parent.
     uint256 public constant NO_PARENT = 0;
 
-    /// @notice Bit 0 of `mask6`: the bundled link. Set on every child created by `expand`.
+    /// @notice Bit 0 of `mask6`: the bundled link. Set on every child created by `expand` and by nothing else.
     uint8 public constant BUNDLED_BIT = 0x01;
 
     /// @notice All six neighbour bits. A mask above this value is not a 6-neighbour mask.
@@ -65,6 +66,8 @@ contract EinTileBaseV2 is EinNonCustodial721, IEinTileBaseV2 {
     error InvalidMask(uint8 mask6);
     /// @notice `slot` is not one of the expansion slots 1..5 (slot 0 is the bundled link).
     error InvalidSlot(uint8 slot);
+    /// @notice `mint` was given bit 0 of `mask6`. The bundled link is written by `expand` only.
+    error BundledBitReserved();
     /// @notice The slot's bit is already set on the tile.
     error SlotTaken(uint256 tokenId, uint8 slot);
     /// @notice The tile has been expanded five times.
@@ -76,7 +79,8 @@ contract EinTileBaseV2 is EinNonCustodial721, IEinTileBaseV2 {
     /// @notice The proposed ERC-6551 account implementation has no code on this chain.
     error AccountImplementationHasNoCode(address implementation);
 
-    /// @notice A tile was minted directly. `parentId` is a link declared by the minter, not an expansion.
+    /// @notice A tile was minted directly. A non-zero `parentId` is a link declared by that parent's holder, who
+    /// was the minter; it is not an expansion and the tile is not bundled.
     event TileMinted(
         uint256 indexed tokenId, uint64 indexed tileId18, uint256 indexed parentId, uint8 mask6, address to
     );
@@ -93,14 +97,18 @@ contract EinTileBaseV2 is EinNonCustodial721, IEinTileBaseV2 {
     {}
 
     /// @inheritdoc IEinTileBaseV2
-    /// @dev Open to any caller that pays exactly `mintPrice()`. `mask6` is stored as given: slot bits the minter
-    /// sets are closed to `expand`. A non-zero `parentId` must be an existing token and is recorded as the
-    /// minter's own declaration; it does not touch the parent, and only `expand` creates a child that the parent's
-    /// holder authorised (see `childAt`).
+    /// @dev Open to any caller that pays exactly `mintPrice()`. Slot bits 1..5 of `mask6` are stored as given and
+    /// are closed to `expand`; bit 0 (bundled) is refused, because only `expand` writes it. A non-zero `parentId`
+    /// must be a token the caller currently holds (an approved operator is refused): nobody can attach a tile to
+    /// someone else's. Such a link does not touch the parent, takes no slot and is never bundled.
     function mint(address to, uint64 tileId18, uint256 parentId, uint8 mask6) external payable nonReentrant {
         _requireExactPayment();
         if (mask6 > MASK6_ALL) revert InvalidMask(mask6);
-        if (parentId != NO_PARENT) _requireOwned(parentId);
+        if ((mask6 & BUNDLED_BIT) != 0) revert BundledBitReserved();
+        if (parentId != NO_PARENT) {
+            address caller = _msgSender();
+            if (ownerOf(parentId) != caller) revert NotTokenHolder(caller, parentId);
+        }
 
         // An existing parent id is at most the supply, which is at most MAX_TILES, so the checked cast cannot fail.
         uint256 tokenId = _occupy(tileId18, SafeCast.toUint64(parentId), mask6);

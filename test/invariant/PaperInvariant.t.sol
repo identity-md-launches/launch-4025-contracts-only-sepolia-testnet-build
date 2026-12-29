@@ -6,6 +6,7 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {EinNonCustodial721} from "../../src/EinNonCustodial721.sol";
 import {EinPaperProofNFT} from "../../src/EinPaperProofNFT.sol";
 import {IEinPaperProofNFT} from "../../src/interfaces/IEinPaperProofNFT.sol";
+import {FeedingReceiver} from "../utils/Helpers.sol";
 
 /// @notice Drives the paper contract through random sequences of valid and invalid calls, keeping its own record
 /// of what must be true. Every invalid call is expected to revert with its exact error.
@@ -14,17 +15,24 @@ contract PaperHandler is Test {
     address public immutable safe;
     uint256 public immutable price;
     uint256 public immutable safeStart;
+    /// An actor that forces 1 wei into the contract from its ERC-721 hook each time it receives a mint.
+    FeedingReceiver public immutable feeder;
 
     address[] internal actors;
     uint256[] public ids;
     mapping(uint256 id => IEinPaperProofNFT.Proof proof) internal snapshots;
     mapping(uint256 id => bytes32 hash) public packHash;
     mapping(uint256 id => bytes32 hash) public correctionsHash;
+    /// Hash of the payload the owner verified before the mint, zero for an edition minted without one.
+    mapping(uint256 id => bytes32 hash) public payloadGhost;
+    mapping(uint256 id => bool fromOwner) public ownerCorrectionsGhost;
     mapping(uint256 id => bool set) public consentGhost;
     mapping(uint256 id => bool set) public governanceGhost;
     uint256 public forced;
     uint256 public refusedCalls;
     uint256 public metadataUpdates;
+    uint256 public verifiedMints;
+    uint256 public mismatchHits;
 
     constructor(EinPaperProofNFT paper_) {
         paper = paper_;
@@ -34,6 +42,8 @@ contract PaperHandler is Test {
         for (uint256 i = 0; i < 5; ++i) {
             actors.push(makeAddr(string.concat("paper-actor-", vm.toString(i))));
         }
+        feeder = new FeedingReceiver();
+        actors.push(address(feeder));
     }
 
     function count() external view returns (uint256) {
@@ -72,10 +82,22 @@ contract PaperHandler is Test {
         uint64 forcedWei
     ) external {
         merkle = _merkle(merkle, seed);
-        address actor = _actor(seed);
         IEinPaperProofNFT.Proof memory p = IEinPaperProofNFT.Proof({
             merkle: merkle, lean: lean, imdTx: imdTx, theorems: theorems, axiomClass: axiomClass
         });
+        // Some editions carry corrections from the start, and about half are verified by the owner first.
+        string memory corrections = seed % 3 == 0 ? string.concat("ipfs://errata/", vm.toString(merkle)) : "";
+        _mintPayload(_actor(seed), p, corrections, (seed >> 8) % 2 == 0, forcedWei);
+    }
+
+    function _mintPayload(
+        address actor,
+        IEinPaperProofNFT.Proof memory p,
+        string memory corrections,
+        bool verifyFirst,
+        uint64 forcedWei
+    ) internal {
+        bytes32 merkle = p.merkle;
         uint256 id = uint256(keccak256(abi.encodePacked(merkle)));
         string memory pack = string.concat("ipfs://pack/", vm.toString(merkle));
         vm.deal(actor, price);
@@ -83,8 +105,18 @@ contract PaperHandler is Test {
         if (paper.isMinted(merkle)) {
             vm.prank(actor);
             vm.expectRevert(abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, merkle));
-            paper.mint{value: price}(actor, id, p, pack, "");
+            paper.mint{value: price}(actor, id, p, pack, corrections);
             return;
+        }
+
+        if (verifyFirst) {
+            vm.prank(safe);
+            paper.verifyPaper(actor, p, pack, corrections);
+            ++verifiedMints;
+        } else if (paper.isVerified(merkle)) {
+            // An earlier call left another payload verified for this root: the owner returns it to open minting.
+            vm.prank(safe);
+            paper.revokePaper(merkle);
         }
 
         if (forcedWei % 4 == 0 && forcedWei != 0) {
@@ -93,13 +125,61 @@ contract PaperHandler is Test {
             forced += forcedWei;
         }
         vm.prank(actor);
-        paper.mint{value: price}(actor, id, p, pack, "");
+        paper.mint{value: price}(actor, id, p, pack, corrections);
         assertEq(address(paper).balance, 0, "balance after mint");
 
         ids.push(id);
         snapshots[id] = p;
         packHash[id] = keccak256(bytes(pack));
-        correctionsHash[id] = keccak256("");
+        correctionsHash[id] = keccak256(bytes(corrections));
+        if (verifyFirst) {
+            payloadGhost[id] = keccak256(abi.encode(actor, p, pack, corrections));
+            ownerCorrectionsGhost[id] = true;
+        }
+    }
+
+    /// The owner verifies one payload; the same root with another recipient or another record is refused.
+    function mintOtherThanVerified(uint256 seed, bytes32 merkle, uint32 theorems, bool otherRecipient) external {
+        merkle = _merkle(merkle, seed);
+        if (paper.isMinted(merkle)) return;
+        address actor = _actor(seed);
+        IEinPaperProofNFT.Proof memory p =
+            IEinPaperProofNFT.Proof({merkle: merkle, lean: 0, imdTx: 0, theorems: theorems, axiomClass: 0});
+        vm.prank(safe);
+        paper.verifyPaper(actor, p, "ipfs://x", "");
+        bytes32 verified = paper.verifiedPayloadOf(merkle);
+
+        address to = actor;
+        if (otherRecipient) to = actors[(seed % actors.length + 1) % actors.length];
+        else p.theorems = theorems ^ 1;
+        bytes memory err = abi.encodeWithSelector(
+            EinPaperProofNFT.PayloadMismatch.selector, merkle, keccak256(abi.encode(to, p, "ipfs://x", "")), verified
+        );
+        vm.deal(actor, price);
+        vm.prank(actor);
+        vm.expectRevert(err);
+        paper.mint{value: price}(to, uint256(keccak256(abi.encodePacked(merkle))), p, "ipfs://x", "");
+        ++mismatchHits;
+    }
+
+    function revoke(uint256 seed, bytes32 merkle) external {
+        merkle = _merkle(merkle, seed);
+        if (paper.isMinted(merkle) || !paper.isVerified(merkle)) return;
+        vm.prank(safe);
+        paper.revokePaper(merkle);
+        assertFalse(paper.isVerified(merkle));
+    }
+
+    function verifyAsStranger(uint256 seed, bytes32 merkle) external {
+        merkle = _merkle(merkle, seed);
+        address actor = _actor(seed);
+        IEinPaperProofNFT.Proof memory p =
+            IEinPaperProofNFT.Proof({merkle: merkle, lean: 0, imdTx: 0, theorems: 0, axiomClass: 0});
+        bytes32 before = paper.verifiedPayloadOf(merkle);
+        vm.prank(actor);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, actor));
+        paper.verifyPaper(actor, p, "ipfs://x", "");
+        assertEq(paper.verifiedPayloadOf(merkle), before);
     }
 
     function mintWrongId(uint256 seed, bytes32 merkle, uint256 wrongId) external {
@@ -142,6 +222,7 @@ contract PaperHandler is Test {
         vm.prank(safe);
         paper.setCorrectionsURI(id, uri);
         correctionsHash[id] = keccak256(bytes(uri));
+        ownerCorrectionsGhost[id] = true;
         ++metadataUpdates;
     }
 
@@ -185,7 +266,7 @@ contract PaperInvariantTest is Test {
         paper = new EinPaperProofNFT(SAFE, SAFE, PRICE);
         handler = new PaperHandler(paper);
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](8);
+        bytes4[] memory selectors = new bytes4[](11);
         selectors[0] = PaperHandler.mint.selector;
         selectors[1] = PaperHandler.mintWrongId.selector;
         selectors[2] = PaperHandler.mintWrongValue.selector;
@@ -194,17 +275,36 @@ contract PaperInvariantTest is Test {
         selectors[5] = PaperHandler.setCorrectionsAsStranger.selector;
         selectors[6] = PaperHandler.transfer.selector;
         selectors[7] = PaperHandler.setFlags.selector;
+        selectors[8] = PaperHandler.mintOtherThanVerified.selector;
+        selectors[9] = PaperHandler.revoke.selector;
+        selectors[10] = PaperHandler.verifyAsStranger.selector;
         targetSelector(FuzzSelector({addr: address(handler), selectors: selectors}));
     }
 
-    /// (b) The contract never holds ETH between calls.
+    /// (b) The contract never holds ETH between calls, also when a recipient forces ETH in from its hook.
     function invariant_contractHoldsNoEth() public view {
         assertEq(address(paper).balance, 0);
     }
 
-    /// (b) Every wei paid for a mint, and every wei forced in, reached the treasury. Nothing went anywhere else.
+    /// (b) Every wei paid for a mint, and every wei forced in between or during mints, reached the treasury.
+    /// Nothing went anywhere else.
     function invariant_treasuryReceivedEveryWei() public view {
-        assertEq(SAFE.balance, handler.safeStart() + handler.count() * PRICE + handler.forced());
+        assertEq(
+            SAFE.balance, handler.safeStart() + handler.count() * PRICE + handler.forced() + handler.feeder().fed()
+        );
+    }
+
+    /// An edition reads as verified exactly when the owner verified its payload before the mint, and then it is
+    /// that payload. The corrections read as the owner's exactly when the owner verified or set them.
+    function invariant_verifiedMarkersFollowTheOwner() public view {
+        uint256 n = handler.count();
+        for (uint256 i = 0; i < n; ++i) {
+            uint256 id = handler.ids(i);
+            bytes32 merkle = paper.proofOf(id).merkle;
+            assertEq(paper.verifiedPayloadOf(merkle), handler.payloadGhost(id));
+            assertEq(paper.isVerified(merkle), handler.payloadGhost(id) != bytes32(0));
+            assertEq(paper.correctionsFromOwner(id), handler.ownerCorrectionsGhost(id));
+        }
     }
 
     /// (a) + (e) Each token id is the hash of its Merkle root and its record is what was written at mint.

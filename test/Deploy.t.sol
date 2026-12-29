@@ -29,6 +29,36 @@ contract DeployTest is Test {
         assertEq(script.TILE_MINT_PRICE(), 0.005 ether);
     }
 
+    function test_runRefusesEveryChainButSepolia() public {
+        Deploy script = new Deploy();
+        // The local test chain is not Sepolia.
+        vm.expectRevert(abi.encodeWithSelector(Deploy.WrongChain.selector, 31337, 11155111));
+        script.run();
+        vm.chainId(1);
+        vm.expectRevert(abi.encodeWithSelector(Deploy.WrongChain.selector, 1, 11155111));
+        script.run();
+    }
+
+    function testFuzz_runRefusesOtherChains(uint64 chainId) public {
+        vm.assume(chainId != 11155111);
+        Deploy script = new Deploy();
+        vm.chainId(chainId);
+        vm.expectRevert(abi.encodeWithSelector(Deploy.WrongChain.selector, uint256(chainId), 11155111));
+        script.run();
+    }
+
+    function test_runDeploysOnSepolia() public {
+        Deploy script = new Deploy();
+        vm.chainId(11155111);
+        (EinPaperProofNFT paper, EinTileBaseV2 tiles) = script.run();
+        assertGt(address(paper).code.length, 0);
+        assertGt(address(tiles).code.length, 0);
+        assertEq(paper.owner(), BRIEF_SAFE);
+        assertEq(tiles.owner(), BRIEF_SAFE);
+        assertEq(paper.treasury(), BRIEF_SAFE);
+        assertEq(tiles.treasury(), BRIEF_SAFE);
+    }
+
     function test_deployConfiguresBothContracts() public {
         Deploy script = new Deploy();
         (EinPaperProofNFT paper, EinTileBaseV2 tiles) = script.deploy();

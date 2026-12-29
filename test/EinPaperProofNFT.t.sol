@@ -13,7 +13,14 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {EinNonCustodial721} from "../src/EinNonCustodial721.sol";
 import {EinPaperProofNFT} from "../src/EinPaperProofNFT.sol";
 import {IEinPaperProofNFT} from "../src/interfaces/IEinPaperProofNFT.sol";
-import {RejectingTreasury, GoodReceiver, NotAReceiver, ReenteringPaperReceiver} from "./utils/Helpers.sol";
+import {
+    RejectingTreasury,
+    GoodReceiver,
+    NotAReceiver,
+    ReenteringPaperReceiver,
+    FeedingReceiver,
+    FeedingTreasury
+} from "./utils/Helpers.sol";
 
 contract EinPaperProofNFTTest is Test {
     address internal constant SAFE = 0x293a101C65A367263141E0F354f1c6fCD190CEf3;
@@ -52,6 +59,33 @@ contract EinPaperProofNFTTest is Test {
         id = _id(merkle);
         vm.prank(minter);
         paper.mint{value: PRICE}(to, id, _proof(merkle), PACK, "");
+    }
+
+    /// The owner verifies the one payload that may be minted for `p.merkle`.
+    function _verify(address to, IEinPaperProofNFT.Proof memory p, string memory pack, string memory corrections)
+        internal
+    {
+        vm.prank(SAFE);
+        paper.verifyPaper(to, p, pack, corrections);
+    }
+
+    /// A mint by alice of a payload other than the verified one must fail with the exact mismatch error.
+    function _expectMismatchedMint(
+        address to,
+        IEinPaperProofNFT.Proof memory p,
+        string memory pack,
+        string memory corrections
+    ) internal {
+        bytes memory err = abi.encodeWithSelector(
+            EinPaperProofNFT.PayloadMismatch.selector,
+            p.merkle,
+            keccak256(abi.encode(to, p, pack, corrections)),
+            paper.verifiedPayloadOf(p.merkle)
+        );
+        uint256 id = _id(p.merkle);
+        vm.prank(alice);
+        vm.expectRevert(err);
+        paper.mint{value: PRICE}(to, id, p, pack, corrections);
     }
 
     function _assertProofEq(IEinPaperProofNFT.Proof memory a, IEinPaperProofNFT.Proof memory b) internal pure {
@@ -662,5 +696,336 @@ contract EinPaperProofNFTTest is Test {
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, 5));
         paper.setFlags(5, true, true);
+    }
+
+    // ------------------------------------------------------------------ owner-verified roots
+
+    function test_verifiedRootCannotBeTakenByAnOutsider() public {
+        // The brief publishes this root, so anyone can read it before the paper is minted.
+        address mallory = makeAddr("mallory");
+        vm.deal(mallory, 1 ether);
+        uint256 id = _id(MERKLE);
+        IEinPaperProofNFT.Proof memory fake =
+            IEinPaperProofNFT.Proof({merkle: MERKLE, lean: 0, imdTx: 0, theorems: 0, axiomClass: 255});
+        _verify(bob, _proof(MERKLE), PACK, "");
+        assertTrue(paper.isVerified(MERKLE));
+
+        // A made-up record cannot take the edition,
+        bytes memory err = abi.encodeWithSelector(
+            EinPaperProofNFT.PayloadMismatch.selector,
+            MERKLE,
+            keccak256(abi.encode(mallory, fake, "x", "ipfs://fake-errata")),
+            paper.verifiedPayloadOf(MERKLE)
+        );
+        vm.prank(mallory);
+        vm.expectRevert(err);
+        paper.mint{value: PRICE}(mallory, id, fake, "x", "ipfs://fake-errata");
+        // and a copy of the real one with another recipient is refused too.
+        err = abi.encodeWithSelector(
+            EinPaperProofNFT.PayloadMismatch.selector,
+            MERKLE,
+            keccak256(abi.encode(mallory, _proof(MERKLE), PACK, "")),
+            paper.verifiedPayloadOf(MERKLE)
+        );
+        vm.prank(mallory);
+        vm.expectRevert(err);
+        paper.mint{value: PRICE}(mallory, id, _proof(MERKLE), PACK, "");
+        assertEq(paper.totalSupply(), 0);
+
+        // Anyone may pay for the verified mint; the edition goes where the owner said, with the verified record.
+        vm.prank(mallory);
+        paper.mint{value: PRICE}(bob, id, _proof(MERKLE), PACK, "");
+        assertEq(paper.ownerOf(id), bob);
+        _assertProofEq(paper.proofOf(id), _proof(MERKLE));
+        assertEq(paper.tokenURI(id), PACK);
+        assertEq(paper.correctionsURI(id), "");
+        assertTrue(paper.isVerified(MERKLE));
+        assertEq(mallory.balance, 1 ether - PRICE);
+        assertEq(address(paper).balance, 0);
+    }
+
+    function test_unverifiedRootIsFirstComeAndReadsAsUnverified() public {
+        // Documented behaviour: a root the owner has not verified goes to the first paid mint, whatever its record.
+        address mallory = makeAddr("mallory");
+        vm.deal(mallory, 1 ether);
+        uint256 id = _id(MERKLE);
+        IEinPaperProofNFT.Proof memory fake =
+            IEinPaperProofNFT.Proof({merkle: MERKLE, lean: 0, imdTx: 0, theorems: 0, axiomClass: 255});
+        vm.prank(mallory);
+        paper.mint{value: PRICE}(mallory, id, fake, "x", "ipfs://fake-errata");
+        assertEq(paper.ownerOf(id), mallory);
+
+        // The chain says so: the edition is not verified and its corrections are not the owner's.
+        assertFalse(paper.isVerified(MERKLE));
+        assertEq(paper.verifiedPayloadOf(MERKLE), bytes32(0));
+        assertEq(paper.correctionsURI(id), "ipfs://fake-errata");
+        assertFalse(paper.correctionsFromOwner(id));
+
+        // It can never be verified afterwards,
+        vm.prank(SAFE);
+        vm.expectRevert(abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, MERKLE));
+        paper.verifyPaper(mallory, fake, "x", "ipfs://fake-errata");
+        assertFalse(paper.isVerified(MERKLE));
+        // and the owner can replace the minter's corrections with an erratum of its own.
+        vm.prank(SAFE);
+        paper.setCorrectionsURI(id, "ipfs://house-erratum");
+        assertEq(paper.correctionsURI(id), "ipfs://house-erratum");
+        assertTrue(paper.correctionsFromOwner(id));
+    }
+
+    function test_mintRevertsWhenAnyVerifiedFieldDiffers() public {
+        IEinPaperProofNFT.Proof memory p = _proof(MERKLE);
+        uint256 id = _id(MERKLE);
+        _verify(bob, p, PACK, "ipfs://errata-0");
+        assertEq(paper.verifiedPayloadOf(MERKLE), keccak256(abi.encode(bob, p, PACK, "ipfs://errata-0")));
+
+        IEinPaperProofNFT.Proof memory q = _proof(MERKLE);
+        q.lean = bytes32(uint256(1));
+        _expectMismatchedMint(bob, q, PACK, "ipfs://errata-0");
+        q = _proof(MERKLE);
+        q.imdTx = bytes32(uint256(2));
+        _expectMismatchedMint(bob, q, PACK, "ipfs://errata-0");
+        q = _proof(MERKLE);
+        q.theorems = 43;
+        _expectMismatchedMint(bob, q, PACK, "ipfs://errata-0");
+        q = _proof(MERKLE);
+        q.axiomClass = 1;
+        _expectMismatchedMint(bob, q, PACK, "ipfs://errata-0");
+        _expectMismatchedMint(alice, p, PACK, "ipfs://errata-0");
+        _expectMismatchedMint(bob, p, "ipfs://another-pack", "ipfs://errata-0");
+        _expectMismatchedMint(bob, p, PACK, "");
+        _expectMismatchedMint(bob, p, PACK, "ipfs://fake-errata");
+        assertEq(paper.totalSupply(), 0);
+        assertEq(address(paper).balance, 0);
+
+        vm.prank(alice);
+        paper.mint{value: PRICE}(bob, id, p, PACK, "ipfs://errata-0");
+        assertEq(paper.ownerOf(id), bob);
+        assertEq(paper.correctionsURI(id), "ipfs://errata-0");
+        // Errata that came with a verified payload are the owner's.
+        assertTrue(paper.correctionsFromOwner(id));
+    }
+
+    function testFuzz_onlyTheVerifiedPayloadMints(
+        bytes32 merkle,
+        address to,
+        address otherTo,
+        uint32 theorems,
+        uint32 otherTheorems,
+        string calldata corrections,
+        string calldata otherCorrections
+    ) public {
+        vm.assume(merkle != bytes32(0));
+        vm.assume(to != address(0) && to.code.length == 0);
+        vm.assume(
+            otherTo != to || otherTheorems != theorems
+                || keccak256(bytes(otherCorrections)) != keccak256(bytes(corrections))
+        );
+        IEinPaperProofNFT.Proof memory p = _proof(merkle);
+        p.theorems = theorems;
+        _verify(to, p, PACK, corrections);
+
+        IEinPaperProofNFT.Proof memory q = _proof(merkle);
+        q.theorems = otherTheorems;
+        _expectMismatchedMint(otherTo, q, PACK, otherCorrections);
+        assertEq(paper.totalSupply(), 0);
+
+        uint256 id = _id(merkle);
+        vm.prank(alice);
+        paper.mint{value: PRICE}(to, id, p, PACK, corrections);
+        assertEq(paper.ownerOf(id), to);
+        _assertProofEq(paper.proofOf(id), p);
+        assertEq(paper.correctionsURI(id), corrections);
+        assertTrue(paper.isVerified(merkle));
+        assertEq(address(paper).balance, 0);
+    }
+
+    function testFuzz_unverifiedMintIsOpenAndNeverReadsAsVerified(bytes32 merkle, address minter, uint32 theorems)
+        public
+    {
+        vm.assume(merkle != bytes32(0));
+        vm.assume(minter != address(0));
+        IEinPaperProofNFT.Proof memory p = _proof(merkle);
+        p.theorems = theorems;
+        uint256 id = _id(merkle);
+        vm.deal(minter, PRICE);
+        vm.prank(minter);
+        paper.mint{value: PRICE}(alice, id, p, PACK, "ipfs://minter-note");
+        assertTrue(paper.isMinted(merkle));
+        assertFalse(paper.isVerified(merkle));
+        assertFalse(paper.correctionsFromOwner(id));
+    }
+
+    function test_verifyPaperIsOwnerOnlyAndAnnounced() public {
+        IEinPaperProofNFT.Proof memory p = _proof(MERKLE);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        paper.verifyPaper(alice, p, PACK, "");
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        paper.verifyPaper(alice, p, PACK, "");
+        assertEq(paper.verifiedPayloadOf(MERKLE), bytes32(0));
+        assertFalse(paper.isVerified(MERKLE));
+
+        bytes32 hash = keccak256(abi.encode(alice, p, PACK, "ipfs://errata-0"));
+        assertEq(paper.payloadHash(alice, p, PACK, "ipfs://errata-0"), hash);
+        vm.expectEmit(true, true, true, true, address(paper));
+        emit EinPaperProofNFT.PaperVerified(MERKLE, alice, hash, p, PACK, "ipfs://errata-0");
+        vm.prank(SAFE);
+        paper.verifyPaper(alice, p, PACK, "ipfs://errata-0");
+        assertEq(paper.verifiedPayloadOf(MERKLE), hash);
+        assertTrue(paper.isVerified(MERKLE));
+        // Verifying mints nothing.
+        assertFalse(paper.isMinted(MERKLE));
+        assertEq(paper.totalSupply(), 0);
+    }
+
+    function testFuzz_verifyAndRevokeRejectNonOwner(address caller, bytes32 merkle) public {
+        vm.assume(caller != SAFE);
+        vm.assume(merkle != bytes32(0));
+        IEinPaperProofNFT.Proof memory p = _proof(merkle);
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller));
+        paper.verifyPaper(alice, p, PACK, "");
+        _verify(alice, p, PACK, "");
+        vm.prank(caller);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller));
+        paper.revokePaper(merkle);
+        assertTrue(paper.isVerified(merkle));
+    }
+
+    function test_verifyPaperRejectsUnusableInput() public {
+        vm.startPrank(SAFE);
+        vm.expectRevert(EinPaperProofNFT.ZeroRecipient.selector);
+        paper.verifyPaper(address(0), _proof(MERKLE), PACK, "");
+        vm.expectRevert(EinPaperProofNFT.ZeroMerkle.selector);
+        paper.verifyPaper(alice, _proof(bytes32(0)), PACK, "");
+        vm.expectRevert(EinPaperProofNFT.EmptyPackURI.selector);
+        paper.verifyPaper(alice, _proof(MERKLE), "", "");
+        vm.stopPrank();
+        assertFalse(paper.isVerified(MERKLE));
+        assertFalse(paper.isVerified(bytes32(0)));
+    }
+
+    function test_verificationCanBeReplacedUntilMintedThenIsFixed() public {
+        IEinPaperProofNFT.Proof memory first = _proof(MERKLE);
+        IEinPaperProofNFT.Proof memory second = _proof(MERKLE);
+        second.theorems = 43;
+        uint256 id = _id(MERKLE);
+        _verify(alice, first, PACK, "");
+        _verify(bob, second, PACK, "");
+        // The replaced payload no longer mints.
+        _expectMismatchedMint(alice, first, PACK, "");
+        vm.prank(alice);
+        paper.mint{value: PRICE}(bob, id, second, PACK, "");
+        bytes32 minted = paper.verifiedPayloadOf(MERKLE);
+        assertEq(minted, keccak256(abi.encode(bob, second, PACK, "")));
+
+        // After the mint the owner can neither re-verify nor revoke the root.
+        vm.startPrank(SAFE);
+        vm.expectRevert(abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, MERKLE));
+        paper.verifyPaper(alice, first, PACK, "");
+        vm.expectRevert(abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, MERKLE));
+        paper.revokePaper(MERKLE);
+        vm.stopPrank();
+        assertEq(paper.verifiedPayloadOf(MERKLE), minted);
+        _assertProofEq(paper.proofOf(id), second);
+    }
+
+    function test_revokePaperReturnsTheRootToOpenMinting() public {
+        IEinPaperProofNFT.Proof memory p = _proof(MERKLE);
+        IEinPaperProofNFT.Proof memory other = _proof(MERKLE);
+        other.theorems = 7;
+        uint256 id = _id(MERKLE);
+        vm.prank(SAFE);
+        vm.expectRevert(abi.encodeWithSelector(EinPaperProofNFT.PaperNotVerified.selector, MERKLE));
+        paper.revokePaper(MERKLE);
+
+        _verify(alice, p, PACK, "");
+        _expectMismatchedMint(bob, other, PACK, "");
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        paper.revokePaper(MERKLE);
+
+        vm.expectEmit(true, true, true, true, address(paper));
+        emit EinPaperProofNFT.PaperVerificationRevoked(MERKLE);
+        vm.prank(SAFE);
+        paper.revokePaper(MERKLE);
+        assertFalse(paper.isVerified(MERKLE));
+        assertEq(paper.verifiedPayloadOf(MERKLE), bytes32(0));
+
+        // Open again: the payload that was refused a moment ago now mints, as an unverified edition.
+        vm.prank(alice);
+        paper.mint{value: PRICE}(bob, id, other, PACK, "");
+        assertEq(paper.ownerOf(id), bob);
+        assertFalse(paper.isVerified(MERKLE));
+    }
+
+    function test_correctionsFromOwnerTellsWhoWroteTheCurrentValue() public {
+        uint256 id = _id(MERKLE);
+        vm.expectRevert(abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, id));
+        paper.correctionsFromOwner(id);
+
+        // Unverified root, minter-supplied corrections: not the owner's.
+        vm.prank(alice);
+        paper.mint{value: PRICE}(alice, id, _proof(MERKLE), PACK, "ipfs://minter-note");
+        assertEq(paper.correctionsURI(id), "ipfs://minter-note");
+        assertFalse(paper.correctionsFromOwner(id));
+        // A transfer changes nothing about that.
+        vm.prank(alice);
+        paper.transferFrom(alice, bob, id);
+        assertFalse(paper.correctionsFromOwner(id));
+        // Once the owner publishes, the value is the owner's, also when the owner clears it.
+        vm.prank(SAFE);
+        paper.setCorrectionsURI(id, "ipfs://errata-1");
+        assertTrue(paper.correctionsFromOwner(id));
+        vm.prank(SAFE);
+        paper.setCorrectionsURI(id, "");
+        assertTrue(paper.correctionsFromOwner(id));
+
+        // Verified root: the minter can neither add, drop nor change the errata, so they are the owner's.
+        IEinPaperProofNFT.Proof memory other = _proof(bytes32(uint256(2)));
+        uint256 otherId = _id(other.merkle);
+        _verify(alice, other, PACK, "ipfs://errata-0");
+        _expectMismatchedMint(alice, other, PACK, "");
+        _expectMismatchedMint(alice, other, PACK, "ipfs://fake-errata");
+        vm.prank(alice);
+        paper.mint{value: PRICE}(alice, otherId, other, PACK, "ipfs://errata-0");
+        assertEq(paper.correctionsURI(otherId), "ipfs://errata-0");
+        assertTrue(paper.correctionsFromOwner(otherId));
+    }
+
+    // ------------------------------------------------------------------ ETH forced in during the mint
+
+    function test_balanceIsZeroAfterMintToRecipientThatForcesEthIn() public {
+        FeedingReceiver feeder = new FeedingReceiver();
+        IEinPaperProofNFT.Proof memory p = _proof(MERKLE);
+        uint256 id = _id(MERKLE);
+        uint256 safeBefore = SAFE.balance;
+
+        // The payment leaves before the hook, and what the hook forces in leaves after it.
+        vm.expectEmit(true, true, true, true, address(paper));
+        emit EinNonCustodial721.TreasuryForwarded(alice, SAFE, PRICE);
+        vm.expectEmit(true, true, true, true, address(paper));
+        emit EinNonCustodial721.TreasuryForwarded(alice, SAFE, 1);
+        vm.prank(alice);
+        paper.mint{value: PRICE}(address(feeder), id, p, PACK, "");
+
+        assertEq(feeder.fed(), 1);
+        assertEq(paper.ownerOf(id), address(feeder));
+        assertEq(address(paper).balance, 0, "paper holds ETH after a mint");
+        assertEq(SAFE.balance - safeBefore, PRICE + 1);
+    }
+
+    function test_mintRevertsWhenTreasuryForcesEthBack() public {
+        FeedingTreasury sly = new FeedingTreasury();
+        EinPaperProofNFT fed = new EinPaperProofNFT(SAFE, address(sly), PRICE);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(EinNonCustodial721.EthLeftBehind.selector, 1));
+        fed.mint{value: PRICE}(alice, _id(MERKLE), _proof(MERKLE), PACK, "");
+        // The call is undone as a whole. (Balances are not compared here: `vm.deal`, the stand-in for the forced
+        // transfer, is not rolled back with the call the way a real transfer is.)
+        assertEq(fed.totalSupply(), 0);
+        assertFalse(fed.isMinted(MERKLE));
+        assertEq(alice.balance, 100 ether);
     }
 }

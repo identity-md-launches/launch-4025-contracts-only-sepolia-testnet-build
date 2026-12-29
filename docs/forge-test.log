@@ -1,10 +1,10 @@
 $ forge --version
-forge Version: 1.9.0
+forge Version: 1.5.1-stable
 
 $ forge build --sizes   (the two deployed contracts)
 | Contract                  | Runtime Size (B) | Initcode Size (B) | Runtime Margin (B) | Initcode Margin (B) |
-| EinPaperProofNFT          | 8,318            | 9,396             | 16,258             | 39,756              |
-| EinTileBaseV2             | 9,324            | 10,404            | 15,252             | 38,748              |
+| EinPaperProofNFT          | 9,641            | 10,719            | 14,935             | 38,433              |
+| EinTileBaseV2             | 9,458            | 10,538            | 15,118             | 38,614              |
 
 $ forge fmt --check
 (no changes needed)
@@ -12,194 +12,609 @@ $ forge fmt --check
 $ FOUNDRY_FUZZ_SEED=0xdc03529f57549806b48e803fd7415e048261473bba456ca3ef6c9b6ea80d679b forge test
 No files changed, compilation skipped
 
-Ran 3 tests for test/Deploy.t.sol:DeployTest
-[PASS] test_deployConfiguresBothContracts() (gas: 8516897)
-[PASS] test_factoryStyleDeploymentMeetsLaunchLimits() (gas: 12260663)
-[PASS] test_scriptConstantsAreTheBriefsValues() (gas: 4572284)
-Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 51.56ms (50.89ms CPU time)
-
-Ran 47 tests for test/EinPaperProofNFT.t.sol:EinPaperProofNFTTest
-[PASS] testFuzz_anyConstructorPriceIsForwardedExactly(uint96,bytes32) (runs: 512, μ: 2360290, ~: 2361222)
-[PASS] testFuzz_correctionsNeverChangeProof(bytes32,string) (runs: 512, μ: 464733, ~: 441918)
-[PASS] testFuzz_directEthIsAlwaysRefused(uint96,bytes4) (runs: 512, μ: 40151, ~: 40291)
-[PASS] testFuzz_duplicateMerkleReverts(bytes32,address) (runs: 512, μ: 383063, ~: 383270)
-[PASS] testFuzz_flagsClearOnTransfer(bool,bool,address) (runs: 512, μ: 465120, ~: 470384)
-[PASS] testFuzz_mintRevertsOnAnyOtherTokenId(bytes32,uint256) (runs: 512, μ: 51528, ~: 51570)
-[PASS] testFuzz_mintRevertsUnlessValueIsExactlyThePrice(uint256) (runs: 512, μ: 52060, ~: 52152)
-[PASS] testFuzz_mintSucceedsOnlyWithDerivedId(bytes32,bytes32,bytes32,uint32,uint8,string) (runs: 512, μ: 436150, ~: 415882)
-[PASS] testFuzz_royaltyIsExactAndOverflowFree(uint256,uint256) (runs: 512, μ: 10890, ~: 10876)
-[PASS] testFuzz_setCorrectionsURIRejectsNonOwner(address,string) (runs: 512, μ: 366076, ~: 365979)
-[PASS] test_collectionStartsEmptyWithBriefParameters() (gas: 67974)
-[PASS] test_constructorRejectsZeroOwner() (gas: 284456)
-[PASS] test_constructorRejectsZeroTreasury() (gas: 332287)
-[PASS] test_distinctMerklesMintDistinctTokens() (gas: 620123)
-[PASS] test_duplicateMerkleReverts() (gas: 439475)
-[PASS] test_duplicateMerkleRevertsAfterTransfer() (gas: 443063)
-[PASS] test_fallbackRevertsWithAndWithoutValue() (gas: 83530)
-[PASS] test_flagsClearOnTransfer() (gas: 535284)
-[PASS] test_flagsDefaultFalseAndOnlyHolderSetsThem() (gas: 586639)
-[PASS] test_forcedEthIsFlushedToTreasuryByTheNextMint() (gas: 339609)
-[PASS] test_licenceIsTheExactString() (gas: 15630)
-[PASS] test_mintRejectsEmptyPackURI() (gas: 51526)
-[PASS] test_mintRejectsZeroMerkle() (gas: 51146)
-[PASS] test_mintRejectsZeroRecipient() (gas: 255887)
-[PASS] test_mintRevertsOnUnderpaymentOverpaymentAndNoPayment() (gas: 128460)
-[PASS] test_mintRevertsWhenTokenIdIsNotTheMerkleHash() (gas: 95898)
-[PASS] test_mintRevertsWhenTreasuryRefusesPayment() (gas: 2439027)
-[PASS] test_mintStoresProofAndForwardsExactPrice() (gas: 501325)
-[PASS] test_mintToContractRequiresReceiver() (gas: 982287)
-[PASS] test_onlyOwnerStartsOwnershipTransfer() (gas: 35257)
-[PASS] test_ownerIsTheArgumentNotTheDeployer() (gas: 2037201)
-[PASS] test_ownerSetsCorrectionsURIAndEmitsMetadataUpdate() (gas: 453374)
-[PASS] test_ownershipMovesInTwoSteps() (gas: 586000)
-[PASS] test_proofAndPackAreImmutableAfterMint() (gas: 922908)
-[PASS] test_receiveReverts() (gas: 60217)
-[PASS] test_reentrantMintFromReceiverHookIsBlocked() (gas: 1147742)
-[PASS] test_renounceOwnershipIsDisabledForEveryone() (gas: 27288)
+Ran 60 tests for test/EinPaperProofNFT.t.sol:EinPaperProofNFTTest
+[PASS] testFuzz_anyConstructorPriceIsForwardedExactly(uint96,bytes32) (runs: 512, μ: 2391612, ~: 2392798)
+[PASS] testFuzz_correctionsNeverChangeProof(bytes32,string) (runs: 512, μ: 399907, ~: 378868)
+[PASS] testFuzz_directEthIsAlwaysRefused(uint96,bytes4) (runs: 512, μ: 19086, ~: 19294)
+[PASS] testFuzz_duplicateMerkleReverts(bytes32,address) (runs: 512, μ: 330929, ~: 330929)
+[PASS] testFuzz_flagsClearOnTransfer(bool,bool,address) (runs: 512, μ: 337157, ~: 337746)
+[PASS] testFuzz_mintRevertsOnAnyOtherTokenId(bytes32,uint256) (runs: 512, μ: 26605, ~: 26605)
+[PASS] testFuzz_mintRevertsUnlessValueIsExactlyThePrice(uint256) (runs: 512, μ: 26649, ~: 26820)
+[PASS] testFuzz_mintSucceedsOnlyWithDerivedId(bytes32,bytes32,bytes32,uint32,uint8,string) (runs: 512, μ: 374041, ~: 353479)
+[PASS] testFuzz_onlyTheVerifiedPayloadMints(bytes32,address,address,uint32,uint32,string,string) (runs: 512, μ: 427477, ~: 406202)
+[PASS] testFuzz_royaltyIsExactAndOverflowFree(uint256,uint256) (runs: 512, μ: 10958, ~: 10942)
+[PASS] testFuzz_setCorrectionsURIRejectsNonOwner(address,string) (runs: 512, μ: 320677, ~: 320676)
+[PASS] testFuzz_unverifiedMintIsOpenAndNeverReadsAsVerified(bytes32,address,uint32) (runs: 512, μ: 349571, ~: 350335)
+[PASS] testFuzz_verifyAndRevokeRejectNonOwner(address,bytes32) (runs: 512, μ: 55885, ~: 55885)
+[PASS] test_balanceIsZeroAfterMintToRecipientThatForcesEthIn() (gas: 502914)
+[PASS] test_collectionStartsEmptyWithBriefParameters() (gas: 29629)
+[PASS] test_constructorRejectsZeroOwner() (gas: 84242)
+[PASS] test_constructorRejectsZeroTreasury() (gas: 132136)
+[PASS] test_correctionsFromOwnerTellsWhoWroteTheCurrentValue() (gas: 733431)
+[PASS] test_distinctMerklesMintDistinctTokens() (gas: 550261)
+[PASS] test_duplicateMerkleReverts() (gas: 348420)
+[PASS] test_duplicateMerkleRevertsAfterTransfer() (gas: 341813)
+[PASS] test_fallbackRevertsWithAndWithoutValue() (gas: 20064)
+[PASS] test_flagsClearOnTransfer() (gas: 345033)
+[PASS] test_flagsDefaultFalseAndOnlyHolderSetsThem() (gas: 386120)
+[PASS] test_forcedEthIsFlushedToTreasuryByTheNextMint() (gas: 314189)
+[PASS] test_licenceIsTheExactString() (gas: 11152)
+[PASS] test_mintRejectsEmptyPackURI() (gas: 27382)
+[PASS] test_mintRejectsZeroMerkle() (gas: 26107)
+[PASS] test_mintRejectsZeroRecipient() (gas: 233065)
+[PASS] test_mintRevertsOnUnderpaymentOverpaymentAndNoPayment() (gas: 52376)
+[PASS] test_mintRevertsWhenAnyVerifiedFieldDiffers() (gas: 545479)
+[PASS] test_mintRevertsWhenTokenIdIsNotTheMerkleHash() (gas: 45200)
+[PASS] test_mintRevertsWhenTreasuryForcesEthBack() (gas: 2448505)
+[PASS] test_mintRevertsWhenTreasuryRefusesPayment() (gas: 2415493)
+[PASS] test_mintStoresProofAndForwardsExactPrice() (gas: 381077)
+[PASS] test_mintToContractRequiresReceiver() (gas: 798587)
+[PASS] test_onlyOwnerStartsOwnershipTransfer() (gas: 13891)
+[PASS] test_ownerIsTheArgumentNotTheDeployer() (gas: 2091148)
+[PASS] test_ownerSetsCorrectionsURIAndEmitsMetadataUpdate() (gas: 365612)
+[PASS] test_ownershipMovesInTwoSteps() (gas: 393369)
+[PASS] test_proofAndPackAreImmutableAfterMint() (gas: 670474)
+[PASS] test_receiveReverts() (gas: 18262)
+[PASS] test_reentrantMintFromReceiverHookIsBlocked() (gas: 967225)
+[PASS] test_renounceOwnershipIsDisabledForEveryone() (gas: 15789)
+[PASS] test_revokePaperReturnsTheRootToOpenMinting() (gas: 368559)
 [PASS] test_royaltyDoesNotOverflowAtMaxUint() (gas: 11007)
-[PASS] test_royaltyIsTwoPercentToTreasury() (gas: 375215)
-[PASS] test_sendAndTransferAreRefused() (gas: 58333)
-[PASS] test_setCorrectionsURIRejectsEveryoneButTheOwner() (gas: 400826)
-[PASS] test_setCorrectionsURIRevertsForUnmintedToken() (gas: 36227)
-[PASS] test_setFlagsRevertsForUnmintedToken() (gas: 35234)
-[PASS] test_supportsTheRequestedInterfaces() (gas: 40930)
-[PASS] test_tokenIdOfMatchesKeccakOfMerkle() (gas: 11723)
-[PASS] test_viewsRevertForUnmintedToken() (gas: 72776)
-[PASS] test_zeroPriceMintsForFreeAndRejectsAnyValue() (gas: 2352033)
-Suite result: ok. 47 passed; 0 failed; 0 skipped; finished in 625.49ms (627.34ms CPU time)
+[PASS] test_royaltyIsTwoPercentToTreasury() (gas: 326774)
+[PASS] test_sendAndTransferAreRefused() (gas: 32207)
+[PASS] test_setCorrectionsURIRejectsEveryoneButTheOwner() (gas: 329152)
+[PASS] test_setCorrectionsURIRevertsForUnmintedToken() (gas: 14121)
+[PASS] test_setFlagsRevertsForUnmintedToken() (gas: 13750)
+[PASS] test_supportsTheRequestedInterfaces() (gas: 13930)
+[PASS] test_tokenIdOfMatchesKeccakOfMerkle() (gas: 7245)
+[PASS] test_unverifiedRootIsFirstComeAndReadsAsUnverified() (gas: 282138)
+[PASS] test_verificationCanBeReplacedUntilMintedThenIsFixed() (gas: 393582)
+[PASS] test_verifiedRootCannotBeTakenByAnOutsider() (gas: 407545)
+[PASS] test_verifyPaperIsOwnerOnlyAndAnnounced() (gas: 76459)
+[PASS] test_verifyPaperRejectsUnusableInput() (gas: 34748)
+[PASS] test_viewsRevertForUnmintedToken() (gas: 40320)
+[PASS] test_zeroPriceMintsForFreeAndRejectsAnyValue() (gas: 2361338)
+Suite result: ok. 60 passed; 0 failed; 0 skipped; finished in 1.57s (2.79s CPU time)
 
-Ran 55 tests for test/EinTileBaseV2.t.sol:EinTileBaseV2Test
-[PASS] testFuzz_accountMatchesCanonicalRegistry(uint256,uint64) (runs: 512, μ: 73263, ~: 73249)
-[PASS] testFuzz_anyConstructorPriceIsForwardedExactly(uint96) (runs: 512, μ: 2590784, ~: 2591833)
-[PASS] testFuzz_directEthIsAlwaysRefused(uint96,bytes4) (runs: 512, μ: 40282, ~: 40434)
-[PASS] testFuzz_duplicateTileReverts(uint64,uint8,uint8) (runs: 512, μ: 247285, ~: 247487)
-[PASS] testFuzz_expandKeepsMaskWithinSixBits(uint8,uint8[12]) (runs: 512, μ: 1417729, ~: 1466985)
-[PASS] testFuzz_expandRejectsNonHolder(address,uint8) (runs: 512, μ: 247410, ~: 247560)
-[PASS] testFuzz_expandRejectsSlotOutsideOneToFive(uint8) (runs: 512, μ: 248140, ~: 248148)
-[PASS] testFuzz_expandRevertsForChildAtOrAboveBound(uint64,uint8) (runs: 512, μ: 252893, ~: 252889)
-[PASS] testFuzz_mintRejectsMaskAboveSixBits(uint8) (runs: 512, μ: 46220, ~: 46190)
-[PASS] testFuzz_mintRevertsForTileAtOrAboveBound(uint64,uint8) (runs: 512, μ: 47296, ~: 47258)
-[PASS] testFuzz_mintSucceedsBelowBound(uint64,uint8) (runs: 512, μ: 230668, ~: 230631)
-[PASS] testFuzz_royaltyIsExactAndOverflowFree(uint256,uint256) (runs: 512, μ: 10865, ~: 10851)
-[PASS] testFuzz_wrongValueAlwaysReverts(uint256,bool) (runs: 512, μ: 246756, ~: 246603)
-[PASS] test_accountMatchesCanonicalRegistryAndCreation() (gas: 361406)
+Ran 62 tests for test/EinTileBaseV2.t.sol:EinTileBaseV2Test
+[PASS] testFuzz_accountMatchesCanonicalRegistry(uint256,uint64) (runs: 512, μ: 45827, ~: 45817)
+[PASS] testFuzz_anyConstructorPriceIsForwardedExactly(uint96) (runs: 512, μ: 2331607, ~: 2333137)
+[PASS] testFuzz_directEthIsAlwaysRefused(uint96,bytes4) (runs: 512, μ: 19173, ~: 19371)
+[PASS] testFuzz_duplicateTileReverts(uint64,uint8,uint8) (runs: 512, μ: 193075, ~: 193448)
+[PASS] testFuzz_expandKeepsMaskWithinSixBits(uint8,uint8[12]) (runs: 512, μ: 655329, ~: 625014)
+[PASS] testFuzz_expandRejectsNonHolder(address,uint8) (runs: 512, μ: 191244, ~: 191449)
+[PASS] testFuzz_expandRejectsSlotOutsideOneToFive(uint8) (runs: 512, μ: 189899, ~: 189905)
+[PASS] testFuzz_expandRevertsForChildAtOrAboveBound(uint64,uint8) (runs: 512, μ: 192382, ~: 192571)
+[PASS] testFuzz_mintRejectsAnyMaskWithTheBundledBit(uint8,uint64,bool) (runs: 512, μ: 190570, ~: 190250)
+[PASS] testFuzz_mintRejectsMaskAboveSixBits(uint8) (runs: 512, μ: 24407, ~: 24350)
+[PASS] testFuzz_mintRevertsForTileAtOrAboveBound(uint64,uint8) (runs: 512, μ: 25455, ~: 25372)
+[PASS] testFuzz_mintSucceedsBelowBound(uint64,uint8) (runs: 512, μ: 182341, ~: 182327)
+[PASS] testFuzz_mintWithParentRejectsNonHolder(address,uint64,uint8) (runs: 512, μ: 191977, ~: 191632)
+[PASS] testFuzz_royaltyIsExactAndOverflowFree(uint256,uint256) (runs: 512, μ: 10867, ~: 10851)
+[PASS] testFuzz_wrongValueAlwaysReverts(uint256,bool) (runs: 512, μ: 190521, ~: 190438)
+[PASS] test_accountMatchesCanonicalRegistryAndCreation() (gas: 289606)
 [PASS] test_accountRevertsUntilImplementationIsSet() (gas: 10724)
-[PASS] test_accountsDifferPerTokenAndPerCollection() (gas: 2390298)
-[PASS] test_childrenCanBeExpandedInTurn() (gas: 572402)
-[PASS] test_collectionStartsEmptyWithBriefParameters() (gas: 106258)
-[PASS] test_constructorRejectsZeroOwnerAndZeroTreasury() (gas: 300722)
-[PASS] test_duplicateTileReverts() (gas: 347977)
-[PASS] test_expandMintsChildAndSetsSlotBit() (gas: 433237)
-[PASS] test_expandOnlyByCurrentHolder() (gas: 691492)
-[PASS] test_expandRejectsSlotZero() (gas: 250704)
-[PASS] test_expandRejectsSlotsAboveFive() (gas: 357969)
-[PASS] test_expandRevertsForChildAtOrAboveBound() (gas: 310986)
-[PASS] test_expandRevertsForUnmintedToken() (gas: 47190)
-[PASS] test_expandRevertsOnOccupiedChildTile() (gas: 668304)
-[PASS] test_expandRevertsOnSlotClosedAtMint() (gas: 816984)
-[PASS] test_expandRevertsOnTakenSlot() (gas: 432421)
-[PASS] test_fiveExpansionsThenLimit() (gas: 1394776)
-[PASS] test_flagsDefaultFalseHolderOnlyAndClearOnTransfer() (gas: 574598)
-[PASS] test_forcedEthIsFlushedToTreasuryByNextMintOrExpand() (gas: 386952)
-[PASS] test_fullBundledTileHasPopcountSixAndNoFreeSlot() (gas: 1081974)
-[PASS] test_holderCannotReenterFromReceiveHook() (gas: 882767)
+[PASS] test_accountsDifferPerTokenAndPerCollection() (gas: 2120304)
+[PASS] test_balanceIsZeroWhenRecipientForcesEthInDuringMintAndExpand() (gas: 493381)
+[PASS] test_childrenCanBeExpandedInTurn() (gas: 418563)
+[PASS] test_collectionStartsEmptyWithBriefParameters() (gas: 36280)
+[PASS] test_constructorRejectsZeroOwnerAndZeroTreasury() (gas: 212347)
+[PASS] test_duplicateTileReverts() (gas: 215540)
+[PASS] test_expandMintsChildAndSetsSlotBit() (gas: 311205)
+[PASS] test_expandOnlyByCurrentHolder() (gas: 390340)
+[PASS] test_expandRejectsSlotZero() (gas: 191029)
+[PASS] test_expandRejectsSlotsAboveFive() (gas: 225808)
+[PASS] test_expandRevertsForChildAtOrAboveBound() (gas: 207559)
+[PASS] test_expandRevertsForUnmintedToken() (gas: 25706)
+[PASS] test_expandRevertsOnOccupiedChildTile() (gas: 454377)
+[PASS] test_expandRevertsOnSlotClosedAtMint() (gas: 561358)
+[PASS] test_expandRevertsOnTakenSlot() (gas: 312905)
+[PASS] test_fiveExpansionsThenLimit() (gas: 868663)
+[PASS] test_flagsDefaultFalseHolderOnlyAndClearOnTransfer() (gas: 343658)
+[PASS] test_forcedEthIsFlushedToTreasuryByNextMintOrExpand() (gas: 295442)
+[PASS] test_fullBundledTileHasPopcountSixAndNoFreeSlot() (gas: 906030)
+[PASS] test_holderCannotReenterFromReceiveHook() (gas: 678773)
 [PASS] test_licenceIsTheExactString() (gas: 9595)
-[PASS] test_mintAcceptsTheLastAndFirstTile() (gas: 342366)
-[PASS] test_mintAndExpandRequireExactPrice() (gas: 401554)
-[PASS] test_mintAndExpandRevertWhenTreasuryRefusesPayment() (gas: 2521473)
-[PASS] test_mintRecordsTileAndForwardsExactPrice() (gas: 261733)
-[PASS] test_mintRejectsMaskWithBitsAboveSix() (gas: 358321)
-[PASS] test_mintRevertsAtAndAboveTheTileBound() (gas: 126277)
-[PASS] test_mintToContractRequiresReceiver() (gas: 798511)
-[PASS] test_mintWithParentRequiresExistingParent() (gas: 524467)
-[PASS] test_ownerHasNoPowerOverTilesOrFunds() (gas: 266944)
-[PASS] test_ownerIsTheArgumentNotTheDeployer() (gas: 2247428)
-[PASS] test_ownershipIsTwoStepAndCannotBeRenounced() (gas: 202726)
-[PASS] test_receiveAndFallbackRevert() (gas: 121466)
-[PASS] test_registryFixtureMatchesLiveSepoliaAnswer() (gas: 4158)
-[PASS] test_royaltyIsTwoPercentToTreasury() (gas: 21442)
-[PASS] test_setAccountImplementationOnceByOwnerOnly() (gas: 324092)
-[PASS] test_supportsTheRequestedInterfaces() (gas: 35026)
-[PASS] test_tileDataSurvivesTransfer() (gas: 478492)
-[PASS] test_tokenIdsAreSequentialFromOne() (gas: 707518)
-[PASS] test_treasuryCannotReenterWhileBeingPaid() (gas: 2676735)
-[PASS] test_viewsRevertForUnmintedToken() (gas: 52050)
-Suite result: ok. 55 passed; 0 failed; 0 skipped; finished in 823.31ms (1.01s CPU time)
+[PASS] test_mintAcceptsTheLastAndFirstTile() (gas: 254756)
+[PASS] test_mintAndExpandRequireExactPrice() (gas: 241937)
+[PASS] test_mintAndExpandRevertWhenTreasuryForcesEthBack() (gas: 2272063)
+[PASS] test_mintAndExpandRevertWhenTreasuryRefusesPayment() (gas: 2242437)
+[PASS] test_mintRecordsTileAndForwardsExactPrice() (gas: 196500)
+[PASS] test_mintRejectsMaskWithBitsAboveSix() (gas: 236224)
+[PASS] test_mintRejectsTheBundledBit() (gas: 408805)
+[PASS] test_mintRevertsAtAndAboveTheTileBound() (gas: 56187)
+[PASS] test_mintToContractRequiresReceiver() (gas: 602270)
+[PASS] test_mintWithParentIsForTheParentsHolderOnly() (gas: 516397)
+[PASS] test_mintWithParentRequiresExistingParent() (gas: 366977)
+[PASS] test_noParentHasMoreThanFiveBundledChildren() (gas: 910044)
+[PASS] test_ownerHasNoPowerOverTilesOrFunds() (gas: 187317)
+[PASS] test_ownerIsTheArgumentNotTheDeployer() (gas: 2053273)
+[PASS] test_ownershipIsTwoStepAndCannotBeRenounced() (gas: 60488)
+[PASS] test_receiveAndFallbackRevert() (gas: 34711)
+[PASS] test_registryFixtureMatchesLiveSepoliaAnswer() (gas: 4180)
+[PASS] test_royaltyIsTwoPercentToTreasury() (gas: 12942)
+[PASS] test_setAccountImplementationOnceByOwnerOnly() (gas: 118124)
+[PASS] test_supportsTheRequestedInterfaces() (gas: 12548)
+[PASS] test_tileDataSurvivesTransfer() (gas: 335908)
+[PASS] test_tokenIdsAreSequentialFromOne() (gas: 498148)
+[PASS] test_treasuryCannotReenterWhileBeingPaid() (gas: 2354422)
+[PASS] test_viewsRevertForUnmintedToken() (gas: 29005)
+Suite result: ok. 62 passed; 0 failed; 0 skipped; finished in 4.33s (4.41s CPU time)
 
-Ran 1 test for test/invariant/PaperInvariant.t.sol:PaperInvariantTest
-[PASS]
-PaperInvariantTest invariants:
-[PASS] invariant_configurationNeverChanges
-[PASS] invariant_contractHoldsNoEth
-[PASS] invariant_correctionsAndFlagsFollowTheirOnlyWriters
-[PASS] invariant_supplyIsOnePerMerkle
-[PASS] invariant_tokenIdIsMerkleHashAndProofIsImmutable
-[PASS] invariant_treasuryReceivedEveryWei
- PaperInvariantTest invariants (runs: 48, calls: 3072, reverts: 0)
+Ran 6 tests for test/Deploy.t.sol:DeployTest
+[PASS] testFuzz_runRefusesOtherChains(uint64) (runs: 512, μ: 4487729, ~: 4487729)
+[PASS] test_deployConfiguresBothContracts() (gas: 8637804)
+[PASS] test_factoryStyleDeploymentMeetsLaunchLimits() (gas: 12795866)
+[PASS] test_runDeploysOnSepolia() (gas: 8616201)
+[PASS] test_runRefusesEveryChainButSepolia() (gas: 4488703)
+[PASS] test_scriptConstantsAreTheBriefsValues() (gas: 4486188)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 5.42s (340.86ms CPU time)
+
+Ran 7 tests for test/invariant/PaperInvariant.t.sol:PaperInvariantTest
+[PASS] invariant_configurationNeverChanges() (runs: 48, calls: 3072, reverts: 0)
 
 ╭--------------+--------------------------+-------+---------+----------╮
 | Contract     | Selector                 | Calls | Reverts | Discards |
 +======================================================================+
-| PaperHandler | mint                     | 374   | 0       | 0        |
+| PaperHandler | mint                     | 266   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | mintWrongId              | 386   | 0       | 0        |
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | mintWrongValue           | 394   | 0       | 0        |
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | pushEth                  | 355   | 0       | 0        |
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | setCorrections           | 373   | 0       | 0        |
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | setCorrectionsAsStranger | 398   | 0       | 0        |
+| PaperHandler | revoke                   | 276   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | setFlags                 | 387   | 0       | 0        |
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
 |--------------+--------------------------+-------+---------+----------|
-| PaperHandler | transfer                 | 405   | 0       | 0        |
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
 ╰--------------+--------------------------+-------+---------+----------╯
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 3.47s (3.46s CPU time)
+[PASS] invariant_contractHoldsNoEth() (runs: 48, calls: 3072, reverts: 0)
 
-Ran 1 test for test/invariant/TileInvariant.t.sol:TileInvariantTest
-[PASS]
-TileInvariantTest invariants:
-[PASS] invariant_configurationNeverChanges
-[PASS] invariant_contractHoldsNoEth
-[PASS] invariant_masksStayWithinSixBitsAndFiveExpansions
-[PASS] invariant_supplyMatchesAndIsCapped
-[PASS] invariant_tileIdsAreBoundedAndUniquelyOccupied
-[PASS] invariant_treasuryReceivedEveryWei
- TileInvariantTest invariants (runs: 48, calls: 3072, reverts: 0)
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 266   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 276   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
 
-╭-------------+-------------------+-------+---------+----------╮
-| Contract    | Selector          | Calls | Reverts | Discards |
-+==============================================================+
-| TileHandler | expand            | 239   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | expandAll         | 246   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | expandBadSlot     | 228   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | expandByStranger  | 232   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | expandOutOfRange  | 207   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | mintBadMask       | 245   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | mintMissingParent | 243   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | mintOutOfRange    | 258   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | mintRoot          | 238   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | mintWithParent    | 252   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | pushEth           | 227   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | transfer          | 238   | 0       | 0        |
-|-------------+-------------------+-------+---------+----------|
-| TileHandler | wrongValue        | 219   | 0       | 0        |
-╰-------------+-------------------+-------+---------+----------╯
+[PASS] invariant_correctionsAndFlagsFollowTheirOnlyWriters() (runs: 48, calls: 3072, reverts: 0)
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 11.97s (11.97s CPU time)
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 266   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 276   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
 
-Ran 5 test suites in 12.04s (16.94s CPU time): 107 tests passed, 0 failed, 0 skipped (107 total tests)
+[PASS] invariant_supplyIsOnePerMerkle() (runs: 48, calls: 3072, reverts: 0)
+
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 266   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 276   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_tokenIdIsMerkleHashAndProofIsImmutable() (runs: 48, calls: 3072, reverts: 0)
+
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 266   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 276   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_treasuryReceivedEveryWei() (runs: 48, calls: 3072, reverts: 0)
+
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 266   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 276   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_verifiedMarkersFollowTheOwner() (runs: 48, calls: 3072, reverts: 0)
+
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 266   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 278   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 247   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 288   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 276   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 302   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 271   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 268   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
+
+Suite result: ok. 7 passed; 0 failed; 0 skipped; finished in 6.43s (24.61s CPU time)
+
+Ran 7 tests for test/invariant/TileInvariant.t.sol:TileInvariantTest
+[PASS] invariant_bundledTilesAreExactlyTheExpansionChildren() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_configurationNeverChanges() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_contractHoldsNoEth() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_masksStayWithinSixBitsAndFiveExpansions() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_supplyMatchesAndIsCapped() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_tileIdsAreBoundedAndUniquelyOccupied() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+[PASS] invariant_treasuryReceivedEveryWei() (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 195   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 225   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 199   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 237   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 182   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 185   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 217   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 179   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 227   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 211   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 185   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+Suite result: ok. 7 passed; 0 failed; 0 skipped; finished in 14.20s (29.06s CPU time)
+
+Ran 5 test suites in 14.21s (31.95s CPU time): 142 tests passed, 0 failed, 0 skipped (142 total tests)
+
+# The two reviewer proofs this revision is held to, copied unchanged into test/scratch/ for this run only.
+$ FOUNDRY_FUZZ_SEED=0xdc03529f57549806b48e803fd7415e048261473bba456ca3ef6c9b6ea80d679b forge test --match-path 'test/scratch/Proof_*'
+Ran 3 tests for test/scratch/Proof_dc8e12774911.t.sol:ForgedBundleTest
+[PASS] test_noMoreThanFiveBundledChildrenPerParent() (gas: 125846)
+[PASS] test_referenceExpandRecord() (gas: 149321)
+[PASS] test_strangerCannotMintBundledChildOfAnothersTile() (gas: 22926)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 1.65ms (642.77µs CPU time)
+Ran 3 tests for test/scratch/Proof_cc68a15387e4.t.sol:HookForcedEthTest
+[PASS] test_paperBalanceIsZeroAfterMintToFeedingRecipient() (gas: 260741)
+[PASS] test_tileBalanceIsZeroAfterExpandByFeedingRecipient() (gas: 362891)
+[PASS] test_tileBalanceIsZeroAfterMintToFeedingRecipient() (gas: 228142)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 1.96ms (931.22µs CPU time)
+Ran 2 test suites in 21.88ms (3.61ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)
