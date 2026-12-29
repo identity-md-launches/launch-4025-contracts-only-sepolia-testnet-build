@@ -49,7 +49,7 @@ contract AtomicCallbacksTest is Test {
 
     function _mintTile(address to) internal {
         vm.prank(payer);
-        tiles.mint{value: PRICE}(to, 0, 0, 1);
+        tiles.mint{value: PRICE}(to, 0, 0, 0);
     }
 
     function _receiverError(RecordingNFTReceiver.Mode mode, uint256 id) internal view returns (bytes memory) {
@@ -110,7 +110,7 @@ contract AtomicCallbacksTest is Test {
         uint256 beforeBalance = payer.balance;
         vm.prank(payer);
         vm.expectRevert(_receiverError(mode, 1));
-        tiles.mint{value: PRICE}(address(receiver), 0, 0, 1);
+        tiles.mint{value: PRICE}(address(receiver), 0, 0, 0);
         assertEq(tiles.totalSupply(), 0);
         assertEq(tiles.tokenOfTile(0), 0);
         assertEq(tiles.balanceOf(address(receiver)), 0);
@@ -147,7 +147,7 @@ contract AtomicCallbacksTest is Test {
         (uint64 place, uint256 parent, uint8 mask) = tiles.tile(1);
         assertEq(place, 0);
         assertEq(parent, 0);
-        assertEq(mask, 1, "failed expansion closed the slot");
+        assertEq(mask, 0, "failed expansion closed the slot");
         vm.expectRevert(abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, 2));
         tiles.tile(2);
 
@@ -173,7 +173,7 @@ contract AtomicCallbacksTest is Test {
         assertEq(tiles.tokenOfTile(732_433_546_689_074), 0);
         assertEq(tiles.totalSupply(), 1);
         (,, uint8 mask) = tiles.tile(1);
-        assertEq(mask, 1);
+        assertEq(mask, 0);
         assertEq(treasury.payments(), 1);
         treasury.setRejecting(false);
         vm.prank(payer);

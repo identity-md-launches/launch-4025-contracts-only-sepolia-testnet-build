@@ -58,6 +58,13 @@ contract BoundaryPropertiesTest is Test {
         uint256 treasuryBefore = SAFE.balance;
         vm.startPrank(alice);
         for (uint8 initial; initial < 64; ++initial) {
+            if (initial & 1 != 0) {
+                // Bit 0 is the bundled link, which only `expand` writes.
+                vm.expectRevert(EinTileBaseV2.BundledBitReserved.selector);
+                tiles.mint{value: PRICE}(alice, initial, 0, initial);
+                assertEq(tiles.tokenOfTile(initial), 0);
+                continue;
+            }
             tiles.mint{value: PRICE}(alice, initial, 0, initial);
             uint256 parent = ++expectedSupply;
             uint8 expectedMask = initial;
@@ -83,14 +90,14 @@ contract BoundaryPropertiesTest is Test {
                 }
                 (,, uint8 storedMask) = tiles.tile(parent);
                 assertEq(storedMask, expectedMask);
-                assertEq(storedMask & 1, initial & 1, "bundled bit changed");
+                assertEq(storedMask & 1, 0, "bundled bit changed");
                 assertEq(tiles.expansionsOf(parent), expanded);
                 assertEq(address(tiles).balance, 0);
             }
             assertEq(tiles.totalSupply(), expectedSupply);
         }
         vm.stopPrank();
-        assertEq(expectedSupply, 224); // 64 roots + 32 clear masks for each of five slots.
+        assertEq(expectedSupply, 112); // 32 roots + 16 clear masks for each of five slots.
         assertEq(SAFE.balance - treasuryBefore, expectedSupply * PRICE);
     }
 

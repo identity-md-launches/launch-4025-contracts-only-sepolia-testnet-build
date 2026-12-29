@@ -26,6 +26,15 @@ contract GovernanceHandler is Test {
     uint256 public rejected;
     address public accountBefore;
 
+    /// Paper roots 1..ROOTS. Root 1 is minted, unverified, before the campaign starts.
+    uint256 public constant ROOTS = 8;
+    address public immutable payer = makeAddr("governance-payer");
+    mapping(uint256 root => bytes32) public modelPayload;
+    mapping(uint256 root => bool) public modelMinted;
+    uint256 public minted;
+    uint256 public verifiedMints;
+    uint256 public refusedPayloads;
+
     constructor(EinPaperProofNFT paper_, EinTileBaseV2 tiles_, uint256 id_, address safe) {
         paper = paper_;
         tiles = tiles_;
@@ -35,6 +44,80 @@ contract GovernanceHandler is Test {
         implementations = [address(new MockAccountImplementation()), address(new MockAccountImplementation())];
         proofHash = keccak256(abi.encode(paper_.proofOf(id_)));
         correctionsHash = keccak256("");
+        modelMinted[1] = true;
+        minted = 1;
+    }
+
+    /// A small space of payloads, so that a mint often matches what is verified and often does not.
+    function _payload(uint8 rootSeed, uint8 variant)
+        private
+        view
+        returns (uint256 root, address to, IEinPaperProofNFT.Proof memory p, bytes32 hash)
+    {
+        root = bound(rootSeed, 1, ROOTS);
+        to = candidates[variant % 2];
+        p = IEinPaperProofNFT.Proof(bytes32(root), bytes32(0), bytes32(0), (variant >> 1) % 2, 0);
+        hash = keccak256(abi.encode(to, p, "ipfs://pack", "ipfs://errata"));
+    }
+
+    function verify(uint8 rootSeed, uint8 variant, bool authorized) external {
+        (uint256 root, address to, IEinPaperProofNFT.Proof memory p, bytes32 hash) = _payload(rootSeed, variant);
+        address caller = authorized ? modelOwner[0] : _stranger(0);
+        bytes memory failure;
+        if (!authorized) {
+            failure = abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller);
+        } else if (modelMinted[root]) {
+            failure = abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, root);
+        }
+        vm.prank(caller);
+        if (failure.length != 0) vm.expectRevert(failure);
+        paper.verifyPaper(to, p, "ipfs://pack", "ipfs://errata");
+        if (failure.length == 0) modelPayload[root] = hash;
+        else ++rejected;
+    }
+
+    function revoke(uint8 rootSeed, bool authorized) external {
+        uint256 root = bound(rootSeed, 1, ROOTS);
+        address caller = authorized ? modelOwner[0] : _stranger(0);
+        bytes memory failure;
+        if (!authorized) {
+            failure = abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, caller);
+        } else if (modelPayload[root] == 0) {
+            failure = abi.encodeWithSelector(EinPaperProofNFT.PaperNotVerified.selector, root);
+        } else if (modelMinted[root]) {
+            failure = abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, root);
+        }
+        vm.prank(caller);
+        if (failure.length != 0) vm.expectRevert(failure);
+        paper.revokePaper(bytes32(root));
+        if (failure.length == 0) modelPayload[root] = 0;
+        else ++rejected;
+    }
+
+    /// Anybody may pay. What decides is the payload the governor of the moment last verified, if any.
+    function mintPaper(uint8 rootSeed, uint8 variant) external {
+        (uint256 root, address to, IEinPaperProofNFT.Proof memory p, bytes32 hash) = _payload(rootSeed, variant);
+        bytes32 expected = modelPayload[root];
+        bytes memory failure;
+        if (modelMinted[root]) {
+            failure = abi.encodeWithSelector(EinPaperProofNFT.MerkleAlreadyMinted.selector, root);
+        } else if (expected != 0 && expected != hash) {
+            failure = abi.encodeWithSelector(EinPaperProofNFT.PayloadMismatch.selector, root, hash, expected);
+            ++refusedPayloads;
+        }
+        uint256 price = paper.mintPrice();
+        vm.deal(payer, price);
+        vm.prank(payer);
+        if (failure.length != 0) vm.expectRevert(failure);
+        paper.mint{value: price}(to, uint256(keccak256(abi.encodePacked(root))), p, "ipfs://pack", "ipfs://errata");
+        if (failure.length != 0) {
+            ++rejected;
+            return;
+        }
+        modelMinted[root] = true;
+        ++minted;
+        if (expected != 0) ++verifiedMints;
+        assertEq(paper.ownerOf(uint256(keccak256(abi.encodePacked(root)))), to);
     }
 
     function _collection(uint256 kind) private view returns (EinNonCustodial721) {
@@ -163,12 +246,15 @@ contract GovernanceInvariantTest is Test {
         treasuryBalance = SAFE.balance;
         handler = new GovernanceHandler(paper, tiles, id, SAFE);
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](5);
+        bytes4[] memory selectors = new bytes4[](8);
         selectors[0] = GovernanceHandler.proposeOwner.selector;
         selectors[1] = GovernanceHandler.acceptOwner.selector;
         selectors[2] = GovernanceHandler.setCorrections.selector;
         selectors[3] = GovernanceHandler.configureAccount.selector;
         selectors[4] = GovernanceHandler.renounce.selector;
+        selectors[5] = GovernanceHandler.verify.selector;
+        selectors[6] = GovernanceHandler.revoke.selector;
+        selectors[7] = GovernanceHandler.mintPaper.selector;
         targetSelector(FuzzSelector(address(handler), selectors));
     }
 
@@ -188,17 +274,53 @@ contract GovernanceInvariantTest is Test {
         assertEq(tiles.treasury(), SAFE);
         assertEq(paper.mintPrice(), PRICE);
         assertEq(tiles.mintPrice(), PRICE);
-        assertEq(paper.totalSupply(), 1);
+        assertEq(paper.totalSupply(), handler.minted());
         assertEq(tiles.totalSupply(), 1);
         assertEq(address(paper).balance, 0);
         assertEq(address(tiles).balance, 0);
-        assertEq(SAFE.balance, treasuryBalance);
+        assertEq(SAFE.balance, treasuryBalance + (handler.minted() - 1) * PRICE);
         (address paperReceiver, uint256 paperRoyalty) = paper.royaltyInfo(id, type(uint256).max);
         (address tileReceiver, uint256 tileRoyalty) = tiles.royaltyInfo(1, type(uint256).max);
         assertEq(paperReceiver, SAFE);
         assertEq(tileReceiver, SAFE);
         assertEq(paperRoyalty, type(uint256).max / 50);
         assertEq(tileRoyalty, type(uint256).max / 50);
+    }
+
+    /// Verification follows the current governor, and is frozen by the mint whoever governs afterwards.
+    function invariant_paperVerificationFollowsTheGovernorUntilTheMint() public view {
+        for (uint256 root = 1; root <= handler.ROOTS(); ++root) {
+            bytes32 merkle = bytes32(root);
+            bytes32 payload = handler.modelPayload(root);
+            assertEq(paper.verifiedPayloadOf(merkle), payload);
+            assertEq(paper.isVerified(merkle), payload != bytes32(0));
+            assertEq(paper.isMinted(merkle), handler.modelMinted(root));
+            if (root == 1 || !handler.modelMinted(root)) continue;
+            uint256 tokenId = uint256(keccak256(abi.encodePacked(merkle)));
+            assertEq(paper.correctionsFromOwner(tokenId), payload != bytes32(0));
+        }
+    }
+
+    function test_governanceHandlerExercisesVerificationAcrossOwners() public {
+        handler.verify(2, 0, true);
+        handler.verify(3, 0, true);
+        handler.proposeOwner(false, 1, true);
+        handler.verify(4, 0, false); // the nominee has no power before accepting
+        handler.acceptOwner(false, 0, true);
+        handler.mintPaper(2, 1); // the former governor's word still binds: other recipient refused
+        handler.mintPaper(2, 0);
+        handler.revoke(3, false); // the former governor cannot take it back
+        handler.revoke(3, true); // the new one can
+        handler.mintPaper(3, 1); // so any payload mints
+        handler.revoke(2, true); // minted: frozen
+        handler.verify(3, 0, true); // minted unverified: stays unverified
+        handler.revoke(4, true); // never verified
+        assertEq(handler.minted(), 3);
+        assertEq(handler.verifiedMints(), 1);
+        assertEq(handler.refusedPayloads(), 1);
+        assertEq(handler.rejected(), 6);
+        invariant_paperVerificationFollowsTheGovernorUntilTheMint();
+        invariant_onlyCurrentGovernorCanChangeAuthorizedState();
     }
 
     function test_governanceHandlerExercisesCancellationReplacementAndOneTimeSetup() public {

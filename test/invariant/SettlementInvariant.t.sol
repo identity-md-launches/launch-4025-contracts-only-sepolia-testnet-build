@@ -7,7 +7,7 @@ import {EinNonCustodial721} from "../../src/EinNonCustodial721.sol";
 import {EinPaperProofNFT} from "../../src/EinPaperProofNFT.sol";
 import {IEinPaperProofNFT} from "../../src/interfaces/IEinPaperProofNFT.sol";
 import {EinTileBaseV2} from "../../src/EinTileBaseV2.sol";
-import {SwitchableTreasury, RecordingNFTReceiver} from "../utils/CallbackFixtures.sol";
+import {SwitchableTreasury, RecordingNFTReceiver, EtherForcer} from "../utils/CallbackFixtures.sol";
 
 /// @notice Independent ledger for both collections sharing a treasury. Includes failures AFTER state writes.
 /// Expected holders, occupancy, and duplicate roots come from inputs and successful calls, never ownerOf/isMinted.
@@ -43,6 +43,13 @@ contract SettlementHandler is Test {
     mapping(uint256 => mapping(uint8 => uint256)) public child;
     uint256 public successfulPayments;
     uint256 public successfulCallbacks;
+    EtherForcer public immutable forcer = new EtherForcer();
+    /// ETH forced into a collection since its last successful mint, and all forced ETH since moved on by one.
+    mapping(address collection => uint256) public stranded;
+    uint256 public forcedForwarded;
+    /// Extra treasury payments made by the second push, after a hook forced ETH in.
+    uint256 public secondPushes;
+    uint256 public declaredParents;
     uint256 public failedOperations;
     uint256 public successfulExpansions;
     uint256 public successfulTransfers;
@@ -91,9 +98,32 @@ contract SettlementHandler is Test {
         return _callbackError(to, id);
     }
 
-    function _paid(address to) private {
+    function _paid(address collection, address to) private {
         ++successfulPayments;
-        if (to == address(receiver)) ++successfulCallbacks;
+        forcedForwarded += stranded[collection];
+        stranded[collection] = 0;
+        if (to == address(receiver)) {
+            ++successfulCallbacks;
+            if (receiver.forcedWei() != 0) {
+                ++secondPushes;
+                forcedForwarded += receiver.forcedWei();
+            }
+        }
+        assertEq(collection.balance, 0, "balance after a successful mint or expansion");
+    }
+
+    /// Makes the contract receiver force ETH in from its hook on every mint it gets (0 turns it off).
+    function setHookForcedWei(uint8 amount) external {
+        vm.deal(address(forcer), 100 ether);
+        receiver.setForcedWei(forcer, amount);
+    }
+
+    /// Forces ETH in between mints. Nothing can refuse this; it must sit still until the next mint moves it on.
+    function forceEth(uint64 amount, bool toPaper) external {
+        address payable target = payable(toPaper ? address(paper) : address(tiles));
+        vm.deal(address(forcer), 100 ether);
+        forcer.force(target, amount);
+        stranded[target] += amount;
     }
 
     function mintPaper(uint256 seed, bytes32 merkle, bytes32 lean, bytes32 auditTx, uint32 theorems, uint8 axiomClass)
@@ -122,29 +152,46 @@ contract SettlementHandler is Test {
         paperIds.push(id);
         paperOwner[id] = to;
         proofHash[id] = keccak256(abi.encode(proof));
-        _paid(to);
+        _paid(address(paper), to);
     }
 
-    function mintTile(uint256 seed, uint64 placeSeed, uint8 maskSeed) external {
+    /// Expected failure of a direct tile mint, in the order the contract checks its rules.
+    function _tileMintError(address payer, address to, uint64 place, uint256 parent, uint8 mask)
+        private
+        view
+        returns (bytes memory)
+    {
+        if (mask & 1 != 0) return abi.encodeWithSelector(EinTileBaseV2.BundledBitReserved.selector);
+        if (parent > tileCount) return abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, parent);
+        if (parent != 0 && tileModel[parent].holder != payer) {
+            return abi.encodeWithSelector(EinNonCustodial721.NotTokenHolder.selector, payer, parent);
+        }
+        if (occupied[place] != 0) return abi.encodeWithSelector(EinTileBaseV2.TileOccupied.selector, place);
+        return _settlementError(to, tileCount + 1);
+    }
+
+    /// `parentSeed` picks no parent, any existing one, or the next id, which does not exist yet.
+    function mintTile(uint256 seed, uint64 placeSeed, uint8 maskSeed, uint256 parentSeed, bool payAsHolder) external {
         uint64 place = uint64(bound(placeSeed, 0, 63));
         uint8 mask = uint8(bound(maskSeed, 0, 63));
+        if (seed % 4 != 0) mask &= 0x3e; // most calls get past the reserved bundled bit
+        uint256 parent = parentSeed % 2 == 0 ? 0 : bound(parentSeed, 1, tileCount + 1);
         address payer = actors[seed % 4];
-        address to = actors[seed % 5];
-        uint256 nextId = tileCount + 1;
-        bytes memory failure = occupied[place] != 0
-            ? abi.encodeWithSelector(EinTileBaseV2.TileOccupied.selector, place)
-            : _settlementError(to, nextId);
+        if (payAsHolder && parent != 0 && parent <= tileCount) payer = tileModel[parent].holder;
+        address to = actors[(seed >> 8) % 5];
+        bytes memory failure = _tileMintError(payer, to, place, parent, mask);
         vm.deal(payer, 2 * PRICE);
         vm.prank(payer);
         if (failure.length != 0) vm.expectRevert(failure);
-        tiles.mint{value: PRICE}(to, place, 0, mask);
+        tiles.mint{value: PRICE}(to, place, parent, mask);
         assertEq(payer.balance, failure.length == 0 ? PRICE : 2 * PRICE, "tile payer balance");
         if (failure.length != 0) {
             ++failedOperations;
             return;
         }
-        _recordTile(place, 0, mask, to);
-        _paid(to);
+        _recordTile(place, parent, mask, to);
+        if (parent != 0) ++declaredParents;
+        _paid(address(tiles), to);
     }
 
     function _recordTile(uint64 place, uint256 parent, uint8 mask, address to) private {
@@ -188,7 +235,7 @@ contract SettlementHandler is Test {
         _recordTile(place, id, 1, caller);
         child[id][slot] = tileCount;
         ++successfulExpansions;
-        _paid(caller);
+        _paid(address(tiles), caller);
     }
 
     function transferPaper(uint256 seed, uint256 toSeed, bool safeTransfer, bool approved) external {
@@ -263,11 +310,12 @@ contract SettlementHandler is Test {
     }
 
     function assertSettlement() external view {
-        assertEq(address(paper).balance, 0, "paper retained a payment");
-        assertEq(address(tiles).balance, 0, "tiles retained a payment");
-        assertEq(address(treasury).balance, successfulPayments * PRICE);
-        assertEq(treasury.received(), successfulPayments * PRICE);
-        assertEq(treasury.payments(), successfulPayments);
+        // Payments never rest here. Only ETH forced in since the last mint can, and exactly that much.
+        assertEq(address(paper).balance, stranded[address(paper)], "paper retained a payment");
+        assertEq(address(tiles).balance, stranded[address(tiles)], "tiles retained a payment");
+        assertEq(address(treasury).balance, successfulPayments * PRICE + forcedForwarded);
+        assertEq(treasury.received(), successfulPayments * PRICE + forcedForwarded);
+        assertEq(treasury.payments(), successfulPayments + secondPushes);
         assertEq(receiver.calls(), successfulCallbacks, "reverted callback state persisted");
         assertEq(successfulPayments, paperIds.length + tileCount);
     }
@@ -315,6 +363,14 @@ contract SettlementHandler is Test {
             assertLe(mask, 63);
             assertEq(tiles.expansionsOf(id), model.expanded);
             assertLe(model.expanded, 5);
+            if (model.mask & 1 != 0) {
+                // The bundled bit always comes with an entry in the parent's own child list.
+                uint256 listed;
+                for (uint8 slot = 1; slot <= 5; ++slot) {
+                    if (tiles.childAt(parent, slot) == id) ++listed;
+                }
+                assertEq(listed, 1, "bundled tile its parent did not grow");
+            }
             uint256 children;
             for (uint8 slot; slot < 8; ++slot) {
                 assertEq(tiles.childAt(id, slot), child[id][slot]);
@@ -358,10 +414,10 @@ contract SettlementInvariantTest is Test {
         handler.mintPaper(
             4, bytes32(uint256(2)), bytes32(uint256(4)), bytes32(uint256(5)), type(uint32).max, type(uint8).max
         );
-        handler.mintTile(0, 0, 0);
-        handler.mintTile(4, 1, 1);
+        handler.mintTile(0, 0, 0, 0, false);
+        handler.mintTile(4 << 8, 1, 0, 0, false);
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](8);
+        bytes4[] memory selectors = new bytes4[](10);
         selectors[0] = SettlementHandler.setTreasuryFailure.selector;
         selectors[1] = SettlementHandler.setReceiverFailure.selector;
         selectors[2] = SettlementHandler.mintPaper.selector;
@@ -370,6 +426,8 @@ contract SettlementInvariantTest is Test {
         selectors[5] = SettlementHandler.transferPaper.selector;
         selectors[6] = SettlementHandler.transferTile.selector;
         selectors[7] = SettlementHandler.pushEth.selector;
+        selectors[8] = SettlementHandler.setHookForcedWei.selector;
+        selectors[9] = SettlementHandler.forceEth.selector;
         targetSelector(FuzzSelector(address(handler), selectors));
     }
 
@@ -395,6 +453,32 @@ contract SettlementInvariantTest is Test {
         assertEq(handler.failedOperations(), 4);
         assertEq(handler.successfulExpansions(), 1);
         assertEq(handler.successfulTransfers(), 2);
+        invariant_atomicSettlementAndIndependentTokenLedgers();
+    }
+
+    function test_handlerReachesForcedEthAndParentRules() public {
+        EinPaperProofNFT paper = handler.paper();
+        EinTileBaseV2 tiles = handler.tiles();
+        handler.forceEth(5, true);
+        handler.forceEth(6, false);
+        assertEq(address(paper).balance, 5);
+        invariant_atomicSettlementAndIndependentTokenLedgers();
+        handler.setHookForcedWei(3);
+        handler.mintPaper(4, bytes32(uint256(3)), bytes32(0), bytes32(0), 1, 0);
+        handler.expand(2, 1, 2, false); // held by the contract receiver
+        assertEq(address(paper).balance, 0);
+        assertEq(address(tiles).balance, 0);
+        assertEq(handler.forcedForwarded(), 5 + 6 + 3 + 3);
+        assertEq(handler.secondPushes(), 2);
+
+        handler.mintTile(1, 10, 0x3e, 1, true); // parent 1, minted by its holder
+        assertEq(handler.declaredParents(), 1);
+        assertEq(tiles.expansionsOf(1), 0, "a declared link counted as an expansion");
+        uint256 failed = handler.failedOperations();
+        handler.mintTile(1, 11, 0, 1, false); // parent 1, minted by a stranger
+        handler.mintTile(0, 11, 1, 0, false); // bundled bit
+        handler.mintTile(1, 11, 0, tiles.totalSupply() + 1, true); // a parent that does not exist
+        assertEq(handler.failedOperations(), failed + 3);
         invariant_atomicSettlementAndIndependentTokenLedgers();
     }
 }

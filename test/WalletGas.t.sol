@@ -2,7 +2,12 @@
 pragma solidity 0.8.26;
 
 import {WalletGas} from "./utils/WalletGas.sol";
-import {SwitchableTreasury, RecordingNFTReceiver, CallbackReentrantProbe} from "./utils/CallbackFixtures.sol";
+import {
+    SwitchableTreasury,
+    RecordingNFTReceiver,
+    CallbackReentrantProbe,
+    EtherForcer
+} from "./utils/CallbackFixtures.sol";
 import {EinPaperProofNFT} from "../src/EinPaperProofNFT.sol";
 import {IEinPaperProofNFT} from "../src/interfaces/IEinPaperProofNFT.sol";
 import {EinTileBaseV2} from "../src/EinTileBaseV2.sol";
@@ -44,14 +49,14 @@ contract CollectionWalletGasTest is WalletGas {
     }
 
     function test_tileMintAtWalletGasWithContractTreasuryAndRecipient() public {
-        assertSameAtWalletGas(payer, address(tiles), PRICE, abi.encodeCall(tiles.mint, (address(receiver), 0, 0, 1)));
+        assertSameAtWalletGas(payer, address(tiles), PRICE, abi.encodeCall(tiles.mint, (address(receiver), 0, 0, 0x3e)));
         assertEq(tiles.totalSupply(), 0);
         assertEq(tiles.tokenOfTile(0), 0);
     }
 
     function test_expandAtWalletGasIncludesTreasuryAndReceiverWork() public {
         vm.prank(payer);
-        tiles.mint{value: PRICE}(address(receiver), 0, 0, 1);
+        tiles.mint{value: PRICE}(address(receiver), 0, 0, 0);
         vm.deal(address(receiver), PRICE);
         assertSameAtWalletGas(
             address(receiver), address(tiles), PRICE, abi.encodeCall(tiles.expand, (1, 5, 732_433_546_689_074))
@@ -112,6 +117,31 @@ contract CollectionWalletGasTest is WalletGas {
             )
         );
         assertEq(paper.getApproved(id), operator);
+    }
+
+    /// The balance check and second treasury push after the receiver hook must also happen at a wallet's gas.
+    function test_ethForcedInByReceiverIsStillForwardedAtWalletGas() public {
+        EtherForcer forcer = new EtherForcer();
+        vm.deal(address(forcer), 1 ether);
+        receiver.setForcedWei(forcer, 9 wei);
+        assertSameAtWalletGas(payer, address(paper), PRICE, _mintData(paper, address(receiver), bytes32(uint256(1))));
+        assertSameAtWalletGas(payer, address(tiles), PRICE, abi.encodeCall(tiles.mint, (address(receiver), 0, 0, 0)));
+
+        vm.prank(payer);
+        tiles.mint{value: PRICE}(address(receiver), 0, 0, 0);
+        assertEq(treasury.received(), PRICE + 9 wei, "the scenario did not reach the second push");
+        vm.deal(address(receiver), PRICE);
+        assertSameAtWalletGas(address(receiver), address(tiles), PRICE, abi.encodeCall(tiles.expand, (1, 1, 1)));
+    }
+
+    function test_verifiedPaperMintAtWalletGas() public {
+        bytes32 merkle = bytes32(uint256(1));
+        IEinPaperProofNFT.Proof memory p = IEinPaperProofNFT.Proof({
+            merkle: merkle, lean: bytes32(uint256(2)), imdTx: bytes32(uint256(3)), theorems: 42, axiomClass: 0
+        });
+        vm.prank(SAFE);
+        paper.verifyPaper(address(receiver), p, "ipfs://pack", "ipfs://errata");
+        assertSameAtWalletGas(payer, address(paper), PRICE, _mintData(paper, address(receiver), merkle));
     }
 
     function test_rejectedNestedMintCannotTurnIntoSkippedOuterMintAtWalletGas() public {

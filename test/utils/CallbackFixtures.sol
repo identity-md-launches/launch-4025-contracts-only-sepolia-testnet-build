@@ -25,6 +25,36 @@ contract SwitchableTreasury {
     }
 }
 
+/// @dev Holds no code after construction: credits `target` with its value without running the target's code.
+contract SelfDestructingPayment {
+    constructor(address payable target) payable {
+        selfdestruct(target);
+    }
+}
+
+/// @dev Forces its own ETH into a contract that refuses transfers, the way it can be done on a live chain.
+contract EtherForcer {
+    function force(address payable target, uint256 amount) external {
+        new SelfDestructingPayment{value: amount}(target);
+    }
+
+    receive() external payable {}
+}
+
+/// @dev Treasury that forces ETH back at the payer. `bounceFrom` picks the first payment that bounces (1 = every).
+contract BouncingTreasury {
+    uint256 public immutable bounceFrom;
+    uint256 public payments;
+
+    constructor(uint256 bounceFrom_) {
+        bounceFrom = bounceFrom_;
+    }
+
+    receive() external payable {
+        if (++payments >= bounceFrom) new SelfDestructingPayment{value: 1 wei}(payable(msg.sender));
+    }
+}
+
 /// @dev All four distinct ERC721Utils failure paths plus an accepting, observable hook.
 contract RecordingNFTReceiver is IERC721Receiver {
     enum Mode {
@@ -43,12 +73,20 @@ contract RecordingNFTReceiver is IERC721Receiver {
     uint256 public collectionBalance;
     uint256 public supply;
     address public holder;
+    EtherForcer public forcer;
+    uint256 public forcedWei;
 
     error ReceiverRefused(uint256 id);
     event TokenReceived(address indexed collection, uint256 indexed id, uint256 supply);
 
     function setMode(Mode value) external {
         mode = value;
+    }
+
+    /// @dev From now on every mint received forces `amount` wei into the collection from inside the hook.
+    function setForcedWei(EtherForcer forcer_, uint256 amount) external {
+        forcer = forcer_;
+        forcedWei = amount;
     }
 
     function execute(address target, uint256 value, bytes calldata callData) external returns (bytes memory result) {
@@ -78,6 +116,7 @@ contract RecordingNFTReceiver is IERC721Receiver {
         supply = collection.totalSupply();
         holder = collection.ownerOf(id);
         emit TokenReceived(msg.sender, id, supply);
+        if (forcedWei != 0 && from_ == address(0)) forcer.force(payable(msg.sender), forcedWei);
         return mode == Mode.WrongSelector ? bytes4(0) : IERC721Receiver.onERC721Received.selector;
     }
 }
