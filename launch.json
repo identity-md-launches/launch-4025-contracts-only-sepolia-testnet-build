@@ -1,0 +1,22 @@
+{
+  "kind": "evm_contracts",
+  "contracts": [
+    {
+      "contract": "EinPaperProofNFT",
+      "constructorArgs": [
+        "0x293a101c65a367263141e0f354f1c6fcd190cef3",
+        "0x293a101c65a367263141e0f354f1c6fcd190cef3",
+        "5000000000000000"
+      ]
+    },
+    {
+      "contract": "EinTileBaseV2",
+      "constructorArgs": [
+        "0x293a101c65a367263141e0f354f1c6fcd190cef3",
+        "0x293a101c65a367263141e0f354f1c6fcd190cef3",
+        "5000000000000000"
+      ]
+    }
+  ],
+  "notes": "Two independent non-custodial ERC-721 contracts on Sepolia, each constructed as (owner_, treasury_, mintPrice_). Owner and treasury are both the House Safe 0x293a101c65a367263141e0f354f1c6fcd190cef3 named by the brief (Ownable2Step, renounce disabled). mintPrice_ is 0.005 ether (5000000000000000 wei), the brief's example price. EinPaperProofNFT ('EIN Paper Proof'/'EINP'): one token per paper Merkle root, tokenId == uint256(keccak256(abi.encodePacked(merkle))), immutable Proof record; the owner's only power is setCorrectionsURI, which emits ERC-4906 MetadataUpdate. EinTileBaseV2 ('EIN Tile Base v2'/'EINTB'): tileId18 < 732433546689075, unique occupancy, mask6 6-neighbour bitmask, holder-only expand into slots 1..5 (max 5 per tile), ERC-6551 TBA addresses computed locally against the canonical registry 0x000000006551c19487814612e58FE06813775758. Its account implementation has no Sepolia address in the brief, so the owner sets it once after launch via setAccountImplementation (must have code). Both contracts forward exactly mintPrice to the treasury within the mint/expand call and hold no ETH (receive/fallback revert), pay a 2% ERC-2981 royalty to the treasury and return licence() 'CC BY-NC 4.0; commercial licensing on application'. No token, proxy, sweep or initialization call; deployment sends zero ETH."
+}
