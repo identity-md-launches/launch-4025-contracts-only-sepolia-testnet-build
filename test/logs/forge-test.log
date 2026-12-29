@@ -1,0 +1,352 @@
+No files changed, compilation skipped
+
+Ran 10 tests for test/AtomicCallbacks.t.sol:AtomicCallbacksTest
+[PASS] testFuzz_expandReceiverRejectionRestoresParentChildAndPayment(uint8,uint8) (runs: 64, μ: 978957, ~: 969190)
+[PASS] testFuzz_paperGuardBlocksTreasuryAndReceiverReentry(bool,bool) (runs: 32, μ: 1401665, ~: 1379322)
+[PASS] testFuzz_paperReceiverRejectionRollsBackPaymentProofAndUniqueness(uint8) (runs: 64, μ: 1044668, ~: 1005960)
+[PASS] testFuzz_tileCrossFunctionReentrancyIsBlocked(bool,bool,bool) (runs: 64, μ: 1350029, ~: 1361331)
+[PASS] testFuzz_tileReceiverRejectionRollsBackOccupancyAndNextId(uint8) (runs: 64, μ: 732247, ~: 693545)
+[PASS] test_preexistingForcedEthSurvivesFailedMintAndIsForwardedOnRetry() (gas: 842823)
+[PASS] test_receiverSeesSettledPaymentAndCompleteTokenState() (gas: 1002163)
+[PASS] test_treasuryFailureDoesNotReservePaperRootOrCallReceiver() (gas: 906012)
+[PASS] test_treasuryRejectionAfterExistingMintRestoresExpansionThenAllowsRetry() (gas: 719587)
+[PASS] test_zeroPriceSkipsRejectingTreasuryButStillChecksReceiverAndExactPayment() (gas: 980354)
+Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 84.49ms (71.45ms CPU time)
+
+Ran 4 tests for test/TokenBoundAccount.t.sol:TokenBoundAccountTest
+[PASS] testFuzz_registryAndFooterAgreeAcrossChainAndFullTokenDomains(uint64,uint256) (runs: 1000, μ: 168226, ~: 168131)
+[PASS] test_counterfactualAccountDeploysToPredictionAndFollowsHolder() (gas: 706710)
+[PASS] test_eachAccountDomainComponentSeparatesAddresses() (gas: 306036)
+[PASS] test_predictionNeedsNeitherRegistryCodeNorAMintedToken() (gas: 41545)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 85.52ms (85.38ms CPU time)
+
+Ran 6 tests for test/ForcedEther.t.sol:ForcedEtherTest
+[PASS] testFuzz_ethForcedInByTheRecipientLeavesInTheSameCall(uint96,uint96) (runs: 256, μ: 1069099, ~: 1069478)
+[PASS] testFuzz_treasuryThatForcesEthBackCannotLeaveABalance(bool) (runs: 32, μ: 487289, ~: 487289)
+[PASS] test_expandRevertsWholeWhenTreasuryStartsForcingEthBack() (gas: 650069)
+[PASS] test_freeMintForwardsOnlyWhatTheRecipientForcedIn() (gas: 1022969)
+[PASS] test_oneWeiForcedIntoAFreeOrPaidMintLeavesInTheSameCall() (gas: 1075950)
+[PASS] test_treasuryRefusingOnlyTheForcedEthUndoesTheMint() (gas: 494964)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 107.73ms (116.61ms CPU time)
+
+Ran 11 tests for test/WalletGas.t.sol:CollectionWalletGasTest
+[PASS] test_ethForcedInByReceiverIsStillForwardedAtWalletGas() (gas: 20090612)
+[PASS] test_expandAtWalletGasIncludesTreasuryAndReceiverWork() (gas: 3906818)
+[PASS] test_forcedBalanceIsFlushedAtWalletGasEvenWhenMintIsFree() (gas: 4392759)
+[PASS] test_freeExpansionAtWalletGasStillExecutesReceiver() (gas: 3530981)
+[PASS] test_freeMintAtWalletGasStillExecutesReceiver() (gas: 5469860)
+[PASS] test_paperMintAtWalletGasWithContractTreasuryAndRecipient() (gas: 5402291)
+[PASS] test_rejectedNestedMintCannotTurnIntoSkippedOuterMintAtWalletGas() (gas: 4644261)
+[PASS] test_safeTransferWithDataAtWalletGasChecksReceiverAndApproval() (gas: 2164169)
+[PASS] test_safeTransferWithoutDataAtWalletGasChecksReceiver() (gas: 2111014)
+[PASS] test_tileMintAtWalletGasWithContractTreasuryAndRecipient() (gas: 4565282)
+[PASS] test_verifiedPaperMintAtWalletGas() (gas: 6225683)
+Suite result: ok. 11 passed; 0 failed; 0 skipped; finished in 107.80ms (43.41ms CPU time)
+
+Ran 6 tests for test/Deploy.t.sol:DeployTest
+[PASS] testFuzz_runRefusesOtherChains(uint64) (runs: 512, μ: 4911373, ~: 4911373)
+[PASS] test_deployConfiguresBothContracts() (gas: 9135612)
+[PASS] test_factoryStyleDeploymentMeetsLaunchLimits() (gas: 13317712)
+[PASS] test_runDeploysOnSepolia() (gas: 9053845)
+[PASS] test_runRefusesEveryChainButSepolia() (gas: 4933411)
+[PASS] test_scriptConstantsAreTheBriefsValues() (gas: 4898768)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 112.65ms (135.88ms CPU time)
+
+Ran 9 tests for test/BoundaryProperties.t.sol:BoundaryPropertiesTest
+[PASS] testFuzz_failedTransfersRestoreApprovalFlagsAndOwnership(bool,bool,bool) (runs: 32, μ: 395870, ~: 422044)
+[PASS] testFuzz_nonCanonicalUint64CalldataCannotWrapToAValidTile(uint192,bool) (runs: 1000, μ: 396366, ~: 418441)
+[PASS] testFuzz_royaltyIsMonotonicAndHasExactFiftyWeiSteps(uint256,uint256,uint256) (runs: 1000, μ: 90462, ~: 90606)
+[PASS] testFuzz_selfTransferClearsApprovalAndFlagsWithoutChangingSupply(bool,bool) (runs: 32, μ: 388930, ~: 388797)
+[PASS] testFuzz_transferApprovalDoesNotGrantExpansionAndFlags(bool) (runs: 32, μ: 547089, ~: 547089)
+[PASS] test_everyInvalidMaskAndSlotIsRejectedWithoutReservingATile() (gas: 16552868)
+[PASS] test_everyValidMaskPermitsExactlyItsFreeSlots() (gas: 28192978)
+[PASS] test_proofAndMetadataSurviveShortAndLongStorageEncodings() (gas: 5598326)
+[PASS] test_royaltyAtRoundingAndIntermediateMultiplicationBoundaries() (gas: 218016)
+Suite result: ok. 9 passed; 0 failed; 0 skipped; finished in 112.68ms (249.12ms CPU time)
+
+Ran 62 tests for test/EinTileBaseV2.t.sol:EinTileBaseV2Test
+[PASS] testFuzz_accountMatchesCanonicalRegistry(uint256,uint64) (runs: 512, μ: 73267, ~: 73249)
+[PASS] testFuzz_anyConstructorPriceIsForwardedExactly(uint96) (runs: 512, μ: 357377, ~: 358210)
+[PASS] testFuzz_directEthIsAlwaysRefused(uint96,bytes4) (runs: 512, μ: 40360, ~: 40434)
+[PASS] testFuzz_duplicateTileReverts(uint64,uint8,uint8) (runs: 512, μ: 247340, ~: 247628)
+[PASS] testFuzz_expandKeepsMaskWithinSixBits(uint8,uint8[12]) (runs: 512, μ: 1402604, ~: 1367261)
+[PASS] testFuzz_expandRejectsNonHolder(address,uint8) (runs: 512, μ: 247563, ~: 247761)
+[PASS] testFuzz_expandRejectsSlotOutsideOneToFive(uint8) (runs: 512, μ: 248210, ~: 248217)
+[PASS] testFuzz_expandRevertsForChildAtOrAboveBound(uint64,uint8) (runs: 512, μ: 253050, ~: 253267)
+[PASS] testFuzz_mintRejectsAnyMaskWithTheBundledBit(uint8,uint64,bool) (runs: 512, μ: 244872, ~: 244553)
+[PASS] testFuzz_mintRejectsMaskAboveSixBits(uint8) (runs: 512, μ: 46262, ~: 46190)
+[PASS] testFuzz_mintRevertsForTileAtOrAboveBound(uint64,uint8) (runs: 512, μ: 47362, ~: 47296)
+[PASS] testFuzz_mintSucceedsBelowBound(uint64,uint8) (runs: 512, μ: 230522, ~: 230667)
+[PASS] testFuzz_mintWithParentRejectsNonHolder(address,uint64,uint8) (runs: 512, μ: 248694, ~: 248432)
+[PASS] testFuzz_royaltyIsExactAndOverflowFree(uint256,uint256) (runs: 512, μ: 10867, ~: 10851)
+[PASS] testFuzz_wrongValueAlwaysReverts(uint256,bool) (runs: 512, μ: 246986, ~: 246750)
+[PASS] test_accountMatchesCanonicalRegistryAndCreation() (gas: 361598)
+[PASS] test_accountRevertsUntilImplementationIsSet() (gas: 10724)
+[PASS] test_accountsDifferPerTokenAndPerCollection() (gas: 156481)
+[PASS] test_balanceIsZeroWhenRecipientForcesEthInDuringMintAndExpand() (gas: 659311)
+[PASS] test_childrenCanBeExpandedInTurn() (gas: 572659)
+[PASS] test_collectionStartsEmptyWithBriefParameters() (gas: 106280)
+[PASS] test_constructorRejectsZeroOwnerAndZeroTreasury() (gas: 4371)
+[PASS] test_duplicateTileReverts() (gas: 348176)
+[PASS] test_expandMintsChildAndSetsSlotBit() (gas: 433417)
+[PASS] test_expandOnlyByCurrentHolder() (gas: 691672)
+[PASS] test_expandRejectsSlotZero() (gas: 250829)
+[PASS] test_expandRejectsSlotsAboveFive() (gas: 358072)
+[PASS] test_expandRevertsForChildAtOrAboveBound() (gas: 311111)
+[PASS] test_expandRevertsForUnmintedToken() (gas: 47190)
+[PASS] test_expandRevertsOnOccupiedChildTile() (gas: 668613)
+[PASS] test_expandRevertsOnSlotClosedAtMint() (gas: 817318)
+[PASS] test_expandRevertsOnTakenSlot() (gas: 432601)
+[PASS] test_fiveExpansionsThenLimit() (gas: 1395287)
+[PASS] test_flagsDefaultFalseHolderOnlyAndClearOnTransfer() (gas: 574778)
+[PASS] test_forcedEthIsFlushedToTreasuryByNextMintOrExpand() (gas: 387154)
+[PASS] test_fullBundledTileHasPopcountSixAndNoFreeSlot() (gas: 1303658)
+[PASS] test_holderCannotReenterFromReceiveHook() (gas: 882947)
+[PASS] test_licenceIsTheExactString() (gas: 9595)
+[PASS] test_mintAcceptsTheLastAndFirstTile() (gas: 342572)
+[PASS] test_mintAndExpandRequireExactPrice() (gas: 401701)
+[PASS] test_mintAndExpandRevertWhenTreasuryForcesEthBack() (gas: 323294)
+[PASS] test_mintAndExpandRevertWhenTreasuryRefusesPayment() (gas: 287638)
+[PASS] test_mintRecordsTileAndForwardsExactPrice() (gas: 261864)
+[PASS] test_mintRejectsMaskWithBitsAboveSix() (gas: 358424)
+[PASS] test_mintRejectsTheBundledBit() (gas: 724137)
+[PASS] test_mintRevertsAtAndAboveTheTileBound() (gas: 126399)
+[PASS] test_mintToContractRequiresReceiver() (gas: 798688)
+[PASS] test_mintWithParentIsForTheParentsHolderOnly() (gas: 843373)
+[PASS] test_mintWithParentRequiresExistingParent() (gas: 542509)
+[PASS] test_noParentHasMoreThanFiveBundledChildren() (gas: 1412068)
+[PASS] test_ownerHasNoPowerOverTilesOrFunds() (gas: 267069)
+[PASS] test_ownerIsTheArgumentNotTheDeployer() (gas: 13501)
+[PASS] test_ownershipIsTwoStepAndCannotBeRenounced() (gas: 202748)
+[PASS] test_receiveAndFallbackRevert() (gas: 119101)
+[PASS] test_registryFixtureMatchesLiveSepoliaAnswer() (gas: 4180)
+[PASS] test_royaltyIsTwoPercentToTreasury() (gas: 21442)
+[PASS] test_setAccountImplementationOnceByOwnerOnly() (gas: 324092)
+[PASS] test_supportsTheRequestedInterfaces() (gas: 35048)
+[PASS] test_tileDataSurvivesTransfer() (gas: 478672)
+[PASS] test_tokenIdsAreSequentialFromOne() (gas: 707904)
+[PASS] test_treasuryCannotReenterWhileBeingPaid() (gas: 442977)
+[PASS] test_viewsRevertForUnmintedToken() (gas: 52005)
+Suite result: ok. 62 passed; 0 failed; 0 skipped; finished in 112.69ms (603.76ms CPU time)
+
+Ran 60 tests for test/EinPaperProofNFT.t.sol:EinPaperProofNFTTest
+[PASS] testFuzz_anyConstructorPriceIsForwardedExactly(uint96,bytes32) (runs: 512, μ: 347047, ~: 347554)
+[PASS] testFuzz_correctionsNeverChangeProof(bytes32,string) (runs: 512, μ: 490600, ~: 466696)
+[PASS] testFuzz_directEthIsAlwaysRefused(uint96,bytes4) (runs: 512, μ: 40275, ~: 40359)
+[PASS] testFuzz_duplicateMerkleReverts(bytes32,address) (runs: 512, μ: 385692, ~: 385897)
+[PASS] testFuzz_flagsClearOnTransfer(bool,bool,address) (runs: 512, μ: 467820, ~: 472959)
+[PASS] testFuzz_mintRevertsOnAnyOtherTokenId(bytes32,uint256) (runs: 512, μ: 51742, ~: 51789)
+[PASS] testFuzz_mintRevertsUnlessValueIsExactlyThePrice(uint256) (runs: 512, μ: 52239, ~: 52292)
+[PASS] testFuzz_mintSucceedsOnlyWithDerivedId(bytes32,bytes32,bytes32,uint32,uint8,string) (runs: 512, μ: 440990, ~: 418471)
+[PASS] testFuzz_onlyTheVerifiedPayloadMints(bytes32,address,address,uint32,uint32,string,string) (runs: 512, μ: 553846, ~: 554163)
+[PASS] testFuzz_royaltyIsExactAndOverflowFree(uint256,uint256) (runs: 512, μ: 10959, ~: 10942)
+[PASS] testFuzz_setCorrectionsURIRejectsNonOwner(address,string) (runs: 512, μ: 368536, ~: 368444)
+[PASS] testFuzz_unverifiedMintIsOpenAndNeverReadsAsVerified(bytes32,address,uint32) (runs: 512, μ: 392549, ~: 395187)
+[PASS] testFuzz_verifyAndRevokeRejectNonOwner(address,bytes32) (runs: 512, μ: 131071, ~: 131381)
+[PASS] test_balanceIsZeroAfterMintToRecipientThatForcesEthIn() (gas: 613804)
+[PASS] test_collectionStartsEmptyWithBriefParameters() (gas: 68129)
+[PASS] test_constructorRejectsZeroOwner() (gas: 4327)
+[PASS] test_constructorRejectsZeroTreasury() (gas: 4108)
+[PASS] test_correctionsFromOwnerTellsWhoWroteTheCurrentValue() (gas: 1128163)
+[PASS] test_distinctMerklesMintDistinctTokens() (gas: 625097)
+[PASS] test_duplicateMerkleReverts() (gas: 442308)
+[PASS] test_duplicateMerkleRevertsAfterTransfer() (gas: 445757)
+[PASS] test_fallbackRevertsWithAndWithoutValue() (gas: 83624)
+[PASS] test_flagsClearOnTransfer() (gas: 537749)
+[PASS] test_flagsDefaultFalseAndOnlyHolderSetsThem() (gas: 589148)
+[PASS] test_forcedEthIsFlushedToTreasuryByTheNextMint() (gas: 342161)
+[PASS] test_licenceIsTheExactString() (gas: 15652)
+[PASS] test_mintRejectsEmptyPackURI() (gas: 51666)
+[PASS] test_mintRejectsZeroMerkle() (gas: 51219)
+[PASS] test_mintRejectsZeroRecipient() (gas: 258297)
+[PASS] test_mintRevertsOnUnderpaymentOverpaymentAndNoPayment() (gas: 128792)
+[PASS] test_mintRevertsWhenAnyVerifiedFieldDiffers() (gas: 959563)
+[PASS] test_mintRevertsWhenTokenIdIsNotTheMerkleHash() (gas: 96156)
+[PASS] test_mintRevertsWhenTreasuryForcesEthBack() (gas: 466794)
+[PASS] test_mintRevertsWhenTreasuryRefusesPayment() (gas: 425246)
+[PASS] test_mintStoresProofAndForwardsExactPrice() (gas: 503869)
+[PASS] test_mintToContractRequiresReceiver() (gas: 987205)
+[PASS] test_onlyOwnerStartsOwnershipTransfer() (gas: 35323)
+[PASS] test_ownerIsTheArgumentNotTheDeployer() (gas: 21189)
+[PASS] test_ownerSetsCorrectionsURIAndEmitsMetadataUpdate() (gas: 480468)
+[PASS] test_ownershipMovesInTwoSteps() (gas: 610969)
+[PASS] test_proofAndPackAreImmutableAfterMint() (gas: 950242)
+[PASS] test_receiveReverts() (gas: 60262)
+[PASS] test_reentrantMintFromReceiverHookIsBlocked() (gas: 1152851)
+[PASS] test_renounceOwnershipIsDisabledForEveryone() (gas: 27289)
+[PASS] test_revokePaperReturnsTheRootToOpenMinting() (gas: 561591)
+[PASS] test_royaltyDoesNotOverflowAtMaxUint() (gas: 11007)
+[PASS] test_royaltyIsTwoPercentToTreasury() (gas: 377746)
+[PASS] test_sendAndTransferAreRefused() (gas: 56033)
+[PASS] test_setCorrectionsURIRejectsEveryoneButTheOwner() (gas: 403380)
+[PASS] test_setCorrectionsURIRevertsForUnmintedToken() (gas: 36249)
+[PASS] test_setFlagsRevertsForUnmintedToken() (gas: 35234)
+[PASS] test_supportsTheRequestedInterfaces() (gas: 40930)
+[PASS] test_tokenIdOfMatchesKeccakOfMerkle() (gas: 11745)
+[PASS] test_unverifiedRootIsFirstComeAndReadsAsUnverified() (gas: 430210)
+[PASS] test_verificationCanBeReplacedUntilMintedThenIsFixed() (gas: 587882)
+[PASS] test_verifiedRootCannotBeTakenByAnOutsider() (gas: 590485)
+[PASS] test_verifyPaperIsOwnerOnlyAndAnnounced() (gas: 195259)
+[PASS] test_verifyPaperRejectsUnusableInput() (gas: 112328)
+[PASS] test_viewsRevertForUnmintedToken() (gas: 72820)
+[PASS] test_zeroPriceMintsForFreeAndRejectsAnyValue() (gas: 338475)
+Suite result: ok. 60 passed; 0 failed; 0 skipped; finished in 112.73ms (738.85ms CPU time)
+
+Ran 4 tests for test/VerifiedPayload.t.sol:VerifiedPayloadTest
+[PASS] testFuzz_bytesCannotMoveBetweenPackAndCorrections(uint8,uint8,uint8) (runs: 500, μ: 498823, ~: 476133)
+[PASS] testFuzz_dirtyProofWordsAreRefused(uint256,bool,bool) (runs: 500, μ: 273624, ~: 121785)
+[PASS] testFuzz_failedDeliveryKeepsTheVerification(bool) (runs: 32, μ: 985538, ~: 985538)
+[PASS] testFuzz_ownerCannotRewriteStatusFromInsideTheMint(bool) (runs: 32, μ: 1012886, ~: 1012886)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 112.72ms (239.24ms CPU time)
+
+Ran 1 test for test/invariant/PaperInvariant.t.sol:PaperInvariantTest
+[PASS]
+PaperInvariantTest invariants:
+[PASS] invariant_configurationNeverChanges
+[PASS] invariant_contractHoldsNoEth
+[PASS] invariant_correctionsAndFlagsFollowTheirOnlyWriters
+[PASS] invariant_supplyIsOnePerMerkle
+[PASS] invariant_tokenIdIsMerkleHashAndProofIsImmutable
+[PASS] invariant_treasuryReceivedEveryWei
+[PASS] invariant_verifiedMarkersFollowTheOwner
+ PaperInvariantTest invariants (runs: 48, calls: 3072, reverts: 0)
+
+╭--------------+--------------------------+-------+---------+----------╮
+| Contract     | Selector                 | Calls | Reverts | Discards |
++======================================================================+
+| PaperHandler | mint                     | 287   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintOtherThanVerified    | 282   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongId              | 323   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | mintWrongValue           | 274   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | pushEth                  | 282   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | revoke                   | 275   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrections           | 255   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setCorrectionsAsStranger | 267   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | setFlags                 | 279   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | transfer                 | 273   | 0       | 0        |
+|--------------+--------------------------+-------+---------+----------|
+| PaperHandler | verifyAsStranger         | 275   | 0       | 0        |
+╰--------------+--------------------------+-------+---------+----------╯
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.35s (1.35s CPU time)
+
+Ran 1 test for test/invariant/TileInvariant.t.sol:TileInvariantTest
+[PASS]
+TileInvariantTest invariants:
+[PASS] invariant_bundledTilesAreExactlyTheExpansionChildren
+[PASS] invariant_configurationNeverChanges
+[PASS] invariant_contractHoldsNoEth
+[PASS] invariant_masksStayWithinSixBitsAndFiveExpansions
+[PASS] invariant_supplyMatchesAndIsCapped
+[PASS] invariant_tileIdsAreBoundedAndUniquelyOccupied
+[PASS] invariant_treasuryReceivedEveryWei
+ TileInvariantTest invariants (runs: 48, calls: 3072, reverts: 0)
+
+╭-------------+--------------------------+-------+---------+----------╮
+| Contract    | Selector                 | Calls | Reverts | Discards |
++=====================================================================+
+| TileHandler | expand                   | 186   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandAll                | 196   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandBadSlot            | 201   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandByStranger         | 202   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | expandOutOfRange         | 209   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBadMask              | 240   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintBundled              | 200   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintMissingParent        | 202   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintOutOfRange           | 204   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintRoot                 | 193   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParent           | 187   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | mintWithParentByStranger | 206   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | pushEth                  | 213   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | transfer                 | 212   | 0       | 0        |
+|-------------+--------------------------+-------+---------+----------|
+| TileHandler | wrongValue               | 221   | 0       | 0        |
+╰-------------+--------------------------+-------+---------+----------╯
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 3.43s (3.43s CPU time)
+
+Ran 3 tests for test/invariant/GovernanceInvariant.t.sol:GovernanceInvariantTest
+[PASS]
+GovernanceInvariantTest invariants:
+[PASS] invariant_onlyCurrentGovernorCanChangeAuthorizedState
+[PASS] invariant_paperVerificationFollowsTheGovernorUntilTheMint
+ GovernanceInvariantTest invariants (runs: 256, calls: 24576, reverts: 0)
+
+╭-------------------+------------------+-------+---------+----------╮
+| Contract          | Selector         | Calls | Reverts | Discards |
++===================================================================+
+| GovernanceHandler | acceptOwner      | 3080  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | configureAccount | 3111  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | mintPaper        | 3062  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | proposeOwner     | 3066  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | renounce         | 3019  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | revoke           | 3169  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | setCorrections   | 3092  | 0       | 0        |
+|-------------------+------------------+-------+---------+----------|
+| GovernanceHandler | verify           | 2977  | 0       | 0        |
+╰-------------------+------------------+-------+---------+----------╯
+
+[PASS] test_governanceHandlerExercisesCancellationReplacementAndOneTimeSetup() (gas: 1297669)
+[PASS] test_governanceHandlerExercisesVerificationAcrossOwners() (gas: 1869425)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 6.64s (6.65s CPU time)
+
+Ran 3 tests for test/invariant/SettlementInvariant.t.sol:SettlementInvariantTest
+[PASS] invariant_atomicSettlementAndIndependentTokenLedgers() (runs: 256, calls: 24576, reverts: 0)
+
+╭-------------------+--------------------+-------+---------+----------╮
+| Contract          | Selector           | Calls | Reverts | Discards |
++=====================================================================+
+| SettlementHandler | expand             | 2526  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | forceEth           | 2435  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | mintPaper          | 2466  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | mintTile           | 2408  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | pushEth            | 2395  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | setHookForcedWei   | 2516  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | setReceiverFailure | 2450  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | setTreasuryFailure | 2402  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | transferPaper      | 2455  | 0       | 0        |
+|-------------------+--------------------+-------+---------+----------|
+| SettlementHandler | transferTile       | 2523  | 0       | 0        |
+╰-------------------+--------------------+-------+---------+----------╯
+
+[PASS] test_handlerReachesFailureRecoveryTransfersAndExpansions() (gas: 3226575)
+[PASS] test_handlerReachesForcedEthAndParentRules() (gas: 3327091)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 16.97s (16.97s CPU time)
+
+Ran 13 test suites in 16.97s (29.34s CPU time): 180 tests passed, 0 failed, 0 skipped (180 total tests)
